@@ -1,4 +1,4 @@
-import { categories, IGNORE_LABELS, type Transaction } from '@/data/types';
+import { categories, IGNORE_LABELS, isIncome, type Transaction } from '@/data/types';
 
 const cell = (value: string | number) => {
   const text = String(value);
@@ -13,7 +13,7 @@ export function transactionsCsv(list: Transaction[]) {
     t.merchant,
     t.description,
     t.splits.length ? 'Split' : categories[t.category].name,
-    (t.category === 'income' ? t.amount : -t.amount).toFixed(2),
+    (isIncome(t.category) ? t.amount : -t.amount).toFixed(2),
     t.accountMask ? `${t.account} ${t.accountMask}` : t.account,
     t.pending ? 'Yes' : 'No',
     t.tags.join('; '),

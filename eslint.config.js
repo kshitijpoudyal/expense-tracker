@@ -10,7 +10,7 @@ module.exports = defineConfig([
   },
   {
     // Build scripts run in Node.
-    files: ["scripts/**/*.js"],
+    files: ["scripts/**/*.js", "scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
 ]);

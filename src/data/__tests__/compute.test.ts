@@ -28,7 +28,7 @@ function tx(t: Partial<Rows['transactions'][number]> & { amount: number; date: s
 }
 
 function rows(transactions: Rows['transactions'], extra: Partial<Rows> = {}): Rows {
-  return {
+  const base: Rows = {
     accounts: ACCOUNTS,
     transactions,
     recurring: [],
@@ -38,8 +38,9 @@ function rows(transactions: Rows['transactions'], extra: Partial<Rows> = {}): Ro
     splits: [],
     rules: [],
     budgets: [],
-    ...extra,
+    categories: [],
   };
+  return { ...base, ...extra } as Rows;
 }
 
 const thisMonth = (f: ReturnType<typeof compute>) => f.periods.Month[f.periods.Month.length - 1];
@@ -166,5 +167,43 @@ describe('compute', () => {
     const f = compute(mock.sampleRows(), mock.user);
     expect(Number.isFinite(f.totals.netWorth)).toBe(true);
     expect(f.currentSpend).toBeGreaterThan(0);
+  });
+
+  it('counts your own categories by their kind', () => {
+    const categories = [
+      { id: 'family', name: 'Family support', color: '#000', icon: 'globe-outline', kind: 'spending' as const, hidden: false, sort: 1 },
+      { id: 'investing', name: 'Investing', color: '#000', icon: 'trending-up-outline', kind: 'savings' as const, hidden: false, sort: 2 },
+    ];
+    const f = compute(
+      rows(
+        [
+          tx({ amount: 300, date: '2026-06-03', category: 'family' }),
+          tx({ amount: 1000, date: '2026-06-04', category: 'investing' }),
+        ],
+        { categories },
+      ),
+      user,
+    );
+    expect(f.currentSpend).toBe(300);
+    expect(f.spentInMonth('family', 0)).toBe(300);
+  });
+
+  it('lets bank data replace imported history for the same account, keeping what you set in the import', () => {
+    const imported = { ...ACCOUNTS[0], id: 'rm_chk', item_id: null, source: 'rocket_money', name: 'Checking', balance: 0 };
+    const old = tx({ amount: 50, date: '2026-01-10', category: 'dining', account_id: 'rm_chk', source: 'rocket_money' });
+    const dup = tx({ amount: 1150, date: '2026-06-01', category: 'family', account_id: 'rm_chk', source: 'rocket_money', merchant: 'Landlord' });
+    const bank = tx({ amount: 1150, date: '2026-06-02', category: 'bills', merchant: 'ACH WITHDRAWAL' });
+    const edit = { transaction_id: dup.id, name: 'Rent', category: null, note: 'June', tags: [], ignore: null, recurring: null, reviewed: true };
+    const categories = [{ id: 'family', name: 'Family', color: '#000', icon: 'home-outline', kind: 'spending' as const, hidden: false, sort: 1 }];
+    const f = compute(rows([old, dup, bank], { accounts: [...ACCOUNTS, imported], edits: [edit], categories }), user);
+
+    expect(f.transactions.map((t) => t.id).sort()).toEqual([bank.id, old.id].sort());
+    const merged = f.transactions.find((t) => t.id === bank.id)!;
+    expect(merged.category).toBe('family');
+    expect(merged.merchant).toBe('Rent');
+    expect(merged.note).toBe('June');
+    // The imported account is folded into the linked one and adds nothing to balances.
+    expect(f.transactions.find((t) => t.id === old.id)!.accountId).toBe('chk');
+    expect(f.accounts).toHaveLength(ACCOUNTS.length);
   });
 });

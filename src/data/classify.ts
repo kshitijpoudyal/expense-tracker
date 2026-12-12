@@ -17,7 +17,8 @@ export function classify(rows: Pick<Rows, 'accounts' | 'transactions'>): Map<str
   const out = new Map<string, 'transfer' | 'income'>();
 
   type Flow = { id: string; account: string; cents: number; day: number; onCard: boolean; stored: string; name: string };
-  const flows: Flow[] = rows.transactions.map((t) => {
+  // Imported history already carries the categories you chose, so only bank data is corrected.
+  const flows: Flow[] = rows.transactions.filter((t) => t.source !== 'rocket_money').map((t) => {
     const kind = kindOf.get(t.account_id);
     // Income is stored as a positive amount coming in; everything else as positive going out.
     const signed = t.category === 'income' ? -Math.abs(Number(t.amount)) : Number(t.amount);

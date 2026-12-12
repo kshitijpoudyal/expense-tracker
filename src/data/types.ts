@@ -2,39 +2,81 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 
-export type CategoryId =
-  | 'bills'
-  | 'dining'
-  | 'groceries'
-  | 'shopping'
-  | 'auto'
-  | 'entertainment'
-  | 'health'
-  | 'travel'
-  | 'other'
-  | 'transfer'
-  | 'income';
+/** A built-in category id, or the id of one you created (see the `categories` table). */
+export type CategoryId = string;
 
-export type Category = { id: CategoryId; name: string; color: string; icon: IconName };
+/**
+ * What a category's money is. Only `spending` counts toward spending and budgets. `savings` (investing,
+ * goal contributions) is money you kept; `transfer` moves money between your own accounts.
+ */
+export type CategoryKind = 'spending' | 'income' | 'transfer' | 'savings';
 
-export const categories: Record<CategoryId, Category> = {
-  bills: { id: 'bills', name: 'Bills & Utilities', color: '#7FA3D1', icon: 'receipt-outline' },
-  dining: { id: 'dining', name: 'Dining & Drinks', color: '#E8A0B4', icon: 'restaurant-outline' },
-  groceries: { id: 'groceries', name: 'Groceries', color: '#8FC6A4', icon: 'cart-outline' },
-  shopping: { id: 'shopping', name: 'Shopping', color: '#F0C987', icon: 'bag-outline' },
-  auto: { id: 'auto', name: 'Auto & Transport', color: '#7BC4CF', icon: 'car-outline' },
-  entertainment: { id: 'entertainment', name: 'Entertainment', color: '#B49AE0', icon: 'film-outline' },
-  health: { id: 'health', name: 'Health & Wellness', color: '#F29E7A', icon: 'fitness-outline' },
-  travel: { id: 'travel', name: 'Travel', color: '#6C8CE8', icon: 'airplane-outline' },
-  other: { id: 'other', name: 'Everything else', color: '#A9ABB3', icon: 'ellipsis-horizontal-circle-outline' },
-  transfer: { id: 'transfer', name: 'Transfers', color: '#C8CAD0', icon: 'swap-horizontal-outline' },
-  income: { id: 'income', name: 'Income', color: '#2E7D4F', icon: 'cash-outline' },
-};
+export type Category = { id: CategoryId; name: string; color: string; icon: IconName; kind: CategoryKind };
 
-export const categoryIds = Object.keys(categories) as CategoryId[];
+export const CATEGORY_KINDS: { kind: CategoryKind; label: string }[] = [
+  { kind: 'spending', label: 'Spending' },
+  { kind: 'savings', label: 'Savings & investing' },
+  { kind: 'income', label: 'Income' },
+  { kind: 'transfer', label: 'Transfer' },
+];
 
-/** Income and transfers move money around; everything else counts as spending. */
-export const isSpending = (category: CategoryId) => category !== 'income' && category !== 'transfer';
+export const BUILT_IN_CATEGORIES: Category[] = [
+  { id: 'bills', name: 'Bills & Utilities', color: '#7FA3D1', icon: 'receipt-outline', kind: 'spending' },
+  { id: 'dining', name: 'Dining & Drinks', color: '#E8A0B4', icon: 'restaurant-outline', kind: 'spending' },
+  { id: 'groceries', name: 'Groceries', color: '#8FC6A4', icon: 'cart-outline', kind: 'spending' },
+  { id: 'shopping', name: 'Shopping', color: '#F0C987', icon: 'bag-outline', kind: 'spending' },
+  { id: 'auto', name: 'Auto & Transport', color: '#7BC4CF', icon: 'car-outline', kind: 'spending' },
+  { id: 'entertainment', name: 'Entertainment', color: '#B49AE0', icon: 'film-outline', kind: 'spending' },
+  { id: 'health', name: 'Health & Wellness', color: '#F29E7A', icon: 'fitness-outline', kind: 'spending' },
+  { id: 'travel', name: 'Travel', color: '#6C8CE8', icon: 'airplane-outline', kind: 'spending' },
+  { id: 'other', name: 'Everything else', color: '#A9ABB3', icon: 'ellipsis-horizontal-circle-outline', kind: 'spending' },
+  { id: 'transfer', name: 'Transfers', color: '#C8CAD0', icon: 'swap-horizontal-outline', kind: 'transfer' },
+  { id: 'income', name: 'Income', color: '#2E7D4F', icon: 'cash-outline', kind: 'income' },
+];
+
+/** A category as stored. A row with a built-in id renames, recolors or hides that built-in category. */
+export type CategoryRow = { id: string; name: string; color: string; icon: string; kind: CategoryKind; hidden: boolean; sort: number };
+
+const registry = new Map<string, Category>();
+const hiddenIds = new Set<string>();
+
+/**
+ * Every category by id: the built-in ones plus yours. An unknown id (say, a category you deleted) reads as
+ * Everything else, so a screen never shows a blank.
+ */
+export const categories: Record<CategoryId, Category> = new Proxy({} as Record<CategoryId, Category>, {
+  get: (_, id) => registry.get(String(id)) ?? registry.get('other')!,
+  has: (_, id) => registry.has(String(id)),
+  ownKeys: () => [...registry.keys()],
+  getOwnPropertyDescriptor: (_, id) => (registry.has(String(id)) ? { enumerable: true, configurable: true, value: registry.get(String(id)) } : undefined),
+});
+
+/** The categories you can pick, in display order. Hidden ones are left out but still show on old transactions. */
+export const categoryIds: CategoryId[] = [];
+
+/** Loads your categories on top of the built-in ones. Called whenever data is (re)computed. */
+export function setCategories(rows: CategoryRow[]) {
+  registry.clear();
+  hiddenIds.clear();
+  for (const c of BUILT_IN_CATEGORIES) registry.set(c.id, c);
+  const sorted = [...rows].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+  for (const r of sorted) {
+    registry.set(r.id, { id: r.id, name: r.name, color: r.color, icon: r.icon as IconName, kind: r.kind });
+    if (r.hidden) hiddenIds.add(r.id);
+  }
+  // Built-in categories first, in their usual order, then yours; transfers and income last.
+  const builtIn = BUILT_IN_CATEGORIES.map((c) => c.id).filter((id) => id !== 'transfer' && id !== 'income');
+  const custom = sorted.map((r) => r.id).filter((id) => !BUILT_IN_CATEGORIES.some((c) => c.id === id));
+  categoryIds.splice(0, categoryIds.length, ...[...builtIn, ...custom, 'transfer', 'income'].filter((id) => !hiddenIds.has(id)));
+}
+setCategories([]);
+
+export const isBuiltIn = (id: CategoryId) => BUILT_IN_CATEGORIES.some((c) => c.id === id);
+export const isHidden = (id: CategoryId) => hiddenIds.has(id);
+
+/** Only spending categories count toward spending; income, transfers and savings move money around. */
+export const isSpending = (category: CategoryId) => categories[category].kind === 'spending';
+export const isIncome = (category: CategoryId) => categories[category].kind === 'income';
 
 export type Account = {
   id: string;
@@ -98,13 +140,13 @@ export type Transaction = {
 };
 
 /** Money coming in shows as positive. */
-export const isInflow = (t: Pick<Transaction, 'category' | 'amount'>) => t.category === 'income' || t.amount < 0;
+export const isInflow = (t: Pick<Transaction, 'category' | 'amount'>) => isIncome(t.category) || t.amount < 0;
 
 /**
  * Income is stored as a positive amount coming in; every other category as a positive amount going out.
  * Moving an amount across that line (say, a deposit filed under Income) flips its sign.
  */
-export const signFor = (from: CategoryId, to: CategoryId, amount: number) => ((from === 'income') === (to === 'income') ? amount : -amount);
+export const signFor = (from: CategoryId, to: CategoryId, amount: number) => (isIncome(from) === isIncome(to) ? amount : -amount);
 
 /**
  * What a transaction adds to each category: the whole amount, or one entry per part of a split.
@@ -138,7 +180,8 @@ export type TransactionPatch = Partial<{
 
 /** Rows as stored in Supabase. Sample mode builds the same shape, so both run through one code path. */
 export type Rows = {
-  accounts: { id: string; item_id: string; name: string; institution: string; mask: string; kind: Account['kind']; balance: number; updated_at: string }[];
+  /** `source` is `rocket_money` for accounts and transactions brought in from a Rocket Money export; Plaid otherwise. */
+  accounts: { id: string; item_id: string | null; source?: string; name: string; institution: string; mask: string; kind: Account['kind']; balance: number; updated_at: string }[];
   transactions: {
     id: string;
     account_id: string;
@@ -149,6 +192,7 @@ export type Rows = {
     date: string;
     category: string;
     pending: boolean;
+    source?: string;
   }[];
   recurring: {
     id: string;
@@ -176,4 +220,5 @@ export type Rows = {
   splits: { id: string; transaction_id: string; category: string; amount: number }[];
   rules: { id: string; match: string; rename: string | null; category: string | null; ignore: Ignore | null }[];
   budgets: { category: string; amount: number }[];
+  categories: CategoryRow[];
 };

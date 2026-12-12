@@ -27,6 +27,7 @@ function Navigator() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="budget" />
+        <Stack.Screen name="categories" />
         <Stack.Screen name="category/[id]" />
         <Stack.Screen name="net-worth" />
         <Stack.Screen name="rules" />

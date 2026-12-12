@@ -4,7 +4,9 @@ import { classify } from './classify';
 import {
   categories,
   categoryIds,
+  isIncome,
   isSpending,
+  setCategories,
   partsOf,
   signFor,
   type Account,
@@ -125,30 +127,88 @@ function nextDue(iso: string | null, frequency: string, today: Date) {
   return daysBetween(today, date);
 }
 
+const IMPORTED = 'rocket_money';
+const firstWord = (s: string) => s.trim().toLowerCase().split(/\s+/)[0] ?? '';
+
+/**
+ * Imported history (from a Rocket Money export) and live bank data cover the same accounts. An imported
+ * account is matched to the linked account with the same institution, type and last four digits, and an
+ * imported transaction that the bank also reports (same account and amount, within two days) gives way to
+ * the bank's copy, which takes on the category, name, note and tags you had set in the import.
+ */
+function mergeImported(rows: Rows) {
+  const linked = rows.accounts.filter((a) => a.source !== IMPORTED);
+  const alias = new Map<string, string>();
+  for (const a of rows.accounts) {
+    if (a.source !== IMPORTED || !a.mask) continue;
+    const match = linked.find((l) => l.mask === a.mask && l.kind === a.kind && firstWord(l.institution) === firstWord(a.institution));
+    if (match) alias.set(a.id, match.id);
+  }
+  const accountOf = (id: string) => alias.get(id) ?? id;
+
+  const flow = (t: Rows['transactions'][number]) => Math.round((isIncome(t.category) ? -Math.abs(Number(t.amount)) : Number(t.amount)) * 100);
+  const day = (t: Rows['transactions'][number]) => Math.round(parseDate(t.date).getTime() / 86_400_000);
+  const bank = new Map<string, { t: Rows['transactions'][number]; used: boolean }[]>();
+  for (const t of rows.transactions) {
+    if (t.source === IMPORTED) continue;
+    const key = `${t.account_id}|${flow(t)}`;
+    bank.set(key, [...(bank.get(key) ?? []), { t, used: false }]);
+  }
+
+  const edits = new Map(rows.edits.map((e) => [e.transaction_id, e]));
+  const inherited = new Map<string, Rows['edits'][number]>();
+  const kept = rows.transactions.filter((t) => {
+    if (t.source !== IMPORTED || !alias.has(t.account_id)) return true;
+    const candidates = (bank.get(`${accountOf(t.account_id)}|${flow(t)}`) ?? []).filter((c) => !c.used && Math.abs(day(c.t) - day(t)) <= 2);
+    if (!candidates.length) return true;
+    const match = candidates.reduce((best, c) => (Math.abs(day(c.t) - day(t)) < Math.abs(day(best.t) - day(t)) ? c : best));
+    match.used = true;
+    const edit = edits.get(t.id);
+    inherited.set(match.t.id, {
+      transaction_id: match.t.id,
+      name: edit?.name ?? null,
+      category: edit?.category ?? t.category,
+      note: edit?.note ?? null,
+      tags: edit?.tags ?? [],
+      ignore: edit?.ignore ?? null,
+      recurring: edit?.recurring ?? null,
+      reviewed: edit?.reviewed ?? false,
+    });
+    return false;
+  });
+  return { kept, accountOf, inherited };
+}
+
 export function compute(rows: Rows, user: Finance['user']): Finance {
+  setCategories(rows.categories);
   const now = new Date();
   const today = startOfDay(now);
   const accountsById = new Map(rows.accounts.map((a) => [a.id, a]));
   const edits = new Map(rows.edits.map((e) => [e.transaction_id, e]));
+  const { kept, accountOf, inherited } = mergeImported(rows);
+  // Accounts from an import have no live balance, so only linked accounts count toward balances.
+  const linked = rows.accounts.filter((a) => a.source !== IMPORTED);
   const splitsOf = new Map<string, Split[]>();
   for (const s of rows.splits) {
     splitsOf.set(s.transaction_id, [...(splitsOf.get(s.transaction_id) ?? []), { category: asCategory(s.category) ?? 'other', amount: Number(s.amount) }]);
   }
   const inStream = new Set(rows.recurring.flatMap((r) => r.transaction_ids ?? []));
-  const corrected = classify(rows);
+  const corrected = classify({ accounts: rows.accounts, transactions: kept });
   const rules: Rule[] = rows.rules.map((r) => ({ ...r, category: asCategory(r.category) }));
 
-  const transactions = rows.transactions.map((r): Transaction => {
+  const transactions = kept.map((r): Transaction => {
     const stored = asCategory(r.category) ?? 'other';
     const text = `${r.merchant}\n${r.original_name ?? ''}`.toLowerCase();
     // Newer rules come first, so they win when several rules match.
     const matching = rules.filter((rule) => text.includes(rule.match.trim().toLowerCase()));
     const ruled = <K extends 'rename' | 'category' | 'ignore'>(key: K) => matching.find((rule) => rule[key] !== null)?.[key] ?? null;
-    const edit = edits.get(r.id);
+    // Your edit, or, for a bank transaction that replaced an imported one, what you had set in the import.
+    const edit = edits.get(r.id) ?? inherited.get(r.id);
     // The bank's category, corrected for card payments and paychecks; your edits and rules still win.
     const base = corrected.get(r.id) ?? stored;
     const category = asCategory(edit?.category) ?? ruled('category') ?? base;
-    const account = accountsById.get(r.account_id);
+    const accountId = accountOf(r.account_id);
+    const account = accountsById.get(accountId);
     return {
       id: r.id,
       merchant: edit?.name || ruled('rename') || r.merchant,
@@ -159,7 +219,7 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
       date: r.date,
       daysAgo: Math.max(daysBetween(parseDate(r.date), today), 0),
       category,
-      accountId: r.account_id,
+      accountId,
       account: account?.name ?? '',
       accountMask: account?.mask ?? '',
       institution: account?.institution ?? '',
@@ -189,7 +249,7 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
       label,
       start: isoDate(start),
       end: isoDate(end),
-      income: total(inPeriod.filter((e) => e.category === 'income')),
+      income: total(inPeriod.filter((e) => isIncome(e.category))),
       spend: total(spending),
       bills: total(spending.filter((e) => e.category === 'bills')),
       byCategory: categoryIds
@@ -234,7 +294,7 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
   const recentIncome = months.slice(0, -1).map((m) => m.income).filter((v) => v > 0).slice(-3).sort((a, b) => a - b);
   const typicalIncome = recentIncome.length ? recentIncome[Math.floor(recentIncome.length / 2)] : 0;
 
-  const sum = (kinds: Account['kind'][]) => rows.accounts.filter((a) => kinds.includes(a.kind)).reduce((t, a) => t + Number(a.balance), 0);
+  const sum = (kinds: Account['kind'][]) => linked.filter((a) => kinds.includes(a.kind)).reduce((t, a) => t + Number(a.balance), 0);
   const assets = sum(['checking', 'savings', 'investment']);
   const debt = sum(['credit', 'loan']);
 
@@ -255,7 +315,7 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
       .filter((t) => t !== undefined)
       .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   // Card payments are transfers, not bills: a stream whose charges are all transfers is left out.
-  const isTransferStream = (ids: string[]) => ids.length > 0 && ids.every((id) => byId.get(id)?.category === 'transfer');
+  const isTransferStream = (ids: string[]) => ids.length > 0 && ids.every((id) => categories[byId.get(id)?.category ?? 'other'].kind === 'transfer');
   const streams = rows.recurring
     .filter((r) => r.kind !== 'income')
     .filter((r) => !isTransferStream(r.transaction_ids ?? []))
@@ -289,11 +349,11 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
     .map((r) => nextDue(r.next_date, r.frequency, today))
     .filter((d) => d !== null);
 
-  const synced = [...rows.items.map((i) => i.last_synced_at), ...rows.accounts.map((a) => a.updated_at)].filter((d) => d !== null).sort();
+  const synced = [...rows.items.map((i) => i.last_synced_at), ...linked.map((a) => a.updated_at)].filter((d) => d !== null).sort();
 
   return {
     user,
-    accounts: rows.accounts.map((a) => ({ id: a.id, name: a.name, institution: a.institution, mask: a.mask, kind: a.kind, balance: Number(a.balance) })),
+    accounts: linked.map((a) => ({ id: a.id, name: a.name, institution: a.institution, mask: a.mask, kind: a.kind, balance: Number(a.balance) })),
     totals: {
       checking: sum(['checking']),
       savings: sum(['savings']),

@@ -11,6 +11,7 @@ import type { IconName } from '@/data/types';
 const TOOLS: { title: string; subtitle: string; icon: IconName; href: Href }[] = [
   { title: 'Budget', subtitle: 'Plan the month by category', icon: 'wallet-outline', href: '/budget' },
   { title: 'Net worth', subtitle: 'Assets and debt over time', icon: 'stats-chart-outline', href: '/net-worth' },
+  { title: 'Categories', subtitle: 'Add, rename and hide categories', icon: 'pricetags-outline', href: '/categories' },
   { title: 'Rules', subtitle: 'Automatic names, categories and ignores', icon: 'flash-outline', href: '/rules' },
 ];
 

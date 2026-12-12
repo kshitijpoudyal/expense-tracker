@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 
 import { compute, type Finance } from './compute';
 import * as mock from './mock';
-import type { CategoryId, Rows, Rule, Split, TransactionPatch } from './types';
+import type { CategoryId, CategoryRow, Rows, Rule, Split, TransactionPatch } from './types';
 
 export { PERIODS, RANGES, type Bucket, type Finance, type Institution, type Period, type Range, type Totals } from './compute';
 
@@ -27,6 +27,8 @@ type FinanceState = Finance & {
   addRule: (rule: Omit<Rule, 'id'>) => Promise<void>;
   updateRule: (id: string, rule: Omit<Rule, 'id'>) => Promise<void>;
   deleteRule: (id: string) => Promise<void>;
+  /** Adds or changes one of your categories, or overrides a built-in one (rename, recolor, hide). */
+  saveCategory: (category: CategoryRow) => Promise<void>;
   /** Sets a category's monthly budget. Null removes it. */
   setBudget: (category: CategoryId, limit: number | null) => Promise<void>;
 };
@@ -34,7 +36,7 @@ type FinanceState = Finance & {
 // ---------------------------------------------------------------------------------------------
 // Loading and saving
 
-const NO_ROWS: Rows = { accounts: [], transactions: [], recurring: [], snapshots: [], items: [], edits: [], splits: [], rules: [], budgets: [] };
+const NO_ROWS: Rows = { accounts: [], transactions: [], recurring: [], snapshots: [], items: [], edits: [], splits: [], rules: [], budgets: [], categories: [] };
 
 async function fetchRows(): Promise<Rows> {
   const db = supabase!;
@@ -52,9 +54,9 @@ async function fetchRows(): Promise<Rows> {
     return out;
   };
   type R = Rows;
-  const [accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets] = await Promise.all([
-    all<R['accounts'][number]>('accounts', 'id, item_id, name, institution, mask, kind, balance, updated_at', [['name', true], ['id', true]]),
-    all<R['transactions'][number]>('transactions', 'id, account_id, merchant, original_name, logo_url, amount, date, category, pending', [['date', false], ['id', true]]),
+  const [accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets, categories] = await Promise.all([
+    all<R['accounts'][number]>('accounts', 'id, item_id, source, name, institution, mask, kind, balance, updated_at', [['name', true], ['id', true]]),
+    all<R['transactions'][number]>('transactions', 'id, account_id, merchant, original_name, logo_url, amount, date, category, pending, source', [['date', false], ['id', true]]),
     all<R['recurring'][number]>('recurring', 'id, name, amount, next_date, frequency, kind, category, approximate, transaction_ids', [['name', true], ['id', true]]),
     all<R['snapshots'][number]>('net_worth_snapshots', 'day, value', [['day', true]]),
     all<R['items'][number]>('plaid_items', 'item_id, institution_name, login_required, last_synced_at', [['item_id', true]]),
@@ -62,8 +64,9 @@ async function fetchRows(): Promise<Rows> {
     all<R['splits'][number]>('transaction_splits', 'id, transaction_id, category, amount', [['id', true]]),
     all<R['rules'][number]>('rules', 'id, match, rename, category, ignore', [['created_at', false], ['id', true]]),
     all<R['budgets'][number]>('budgets', 'category, amount', [['category', true]]),
+    all<R['categories'][number]>('categories', 'id, name, color, icon, kind, hidden, sort', [['sort', true], ['id', true]]),
   ]);
-  return { accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets };
+  return { accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets, categories };
 }
 
 /** Random version 4 UUID, so new rows can be shown before the database confirms them. */
@@ -239,6 +242,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       save(
         (r) => ({ ...r, rules: r.rules.filter((rule) => rule.id !== id) }),
         () => db.from('rules').delete().eq('id', id),
+      ),
+    saveCategory: (category) =>
+      save(
+        (r) => ({ ...r, categories: [...r.categories.filter((c) => c.id !== category.id), category] }),
+        () => db.from('categories').upsert(category),
       ),
     setBudget: (category, limit) =>
       save(
