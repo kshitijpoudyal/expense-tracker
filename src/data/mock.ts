@@ -100,6 +100,7 @@ export function sampleRows(today = new Date()): Rows {
   const netWorth = accounts.reduce((t, a) => t + (a.kind === 'credit' || a.kind === 'loan' ? -a.balance : a.balance), 0);
 
   return {
+    categories: [],
     accounts: accounts.map((a) => ({ ...a, item_id: itemOf(a.institution), updated_at: syncedAt })),
     transactions,
     recurring: [

@@ -9,10 +9,14 @@ export const ITEM_COLUMNS = 'item_id, access_token, institution_name, cursor, we
 
 type Category = { primary: string; detailed: string } | null | undefined;
 
+const PAYROLL = /payroll|direct dep|dir dep|salary|paycheck|\bgusto\b|\badp\b|paychex|early pay/i;
+
 /** Maps Plaid's personal finance categories onto the app's own. */
-function categoryOf(pfc: Category, amount: number) {
+function categoryOf(pfc: Category, amount: number, name = '') {
   const primary = pfc?.primary ?? '';
   const detailed = pfc?.detailed ?? '';
+  // Some banks report a paycheck as a transfer in, which would leave income at zero.
+  if (primary === 'TRANSFER_IN' && amount < 0 && PAYROLL.test(name)) return 'income';
   if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT' || detailed === 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT') return 'transfer';
   if (primary === 'INCOME') return 'income';
   if (primary === 'FOOD_AND_DRINK') return detailed === 'FOOD_AND_DRINK_GROCERIES' ? 'groceries' : 'dining';
@@ -34,7 +38,7 @@ function kindOf(account: AccountBase) {
 }
 
 function transactionRow(userId: string, t: Transaction) {
-  const category = categoryOf(t.personal_finance_category, t.amount);
+  const category = categoryOf(t.personal_finance_category, t.amount, `${t.merchant_name ?? ''} ${t.name} ${t.original_description ?? ''}`);
   return {
     id: t.transaction_id,
     user_id: userId,
@@ -169,7 +173,8 @@ export async function syncItem(db: SupabaseClient, plaid: PlaidApi, userId: stri
   try {
     const { data } = await plaid.transactionsRecurringGet({ access_token: item.access_token });
     const rows = [
-      ...data.outflow_streams.filter((s) => s.is_active).map((s) => streamRow(userId, item.item_id, s, false)),
+      // Card payments and transfers between your own accounts are not bills.
+      ...data.outflow_streams.filter((s) => s.is_active && categoryOf(s.personal_finance_category, 1) !== 'transfer').map((s) => streamRow(userId, item.item_id, s, false)),
       ...data.inflow_streams.filter((s) => s.is_active && s.personal_finance_category?.primary === 'INCOME').map((s) => streamRow(userId, item.item_id, s, true)),
     ];
     check(await db.from('recurring').delete().eq('item_id', item.item_id));
