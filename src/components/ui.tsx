@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { IconName } from '@/data/types';
@@ -141,6 +142,27 @@ export function Segmented<T extends string>({
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/**
+ * An on/off switch that grows while it's pressed and held, and shrinks back when let go.
+ * Touch events on the wrapper fire alongside the switch's own handling, so tapping and
+ * sliding still work as usual.
+ */
+export function Toggle({ value, onValueChange }: { value: boolean; onValueChange: (v: boolean) => void }) {
+  const scale = useSharedValue(1);
+  const grow = () => {
+    scale.value = withTiming(1.25, { duration: 160, easing: Easing.out(Easing.cubic) });
+  };
+  const shrink = () => {
+    scale.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+  };
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Animated.View style={animatedStyle} onTouchStart={grow} onTouchEnd={shrink} onTouchCancel={shrink}>
+      <Switch value={value} onValueChange={onValueChange} trackColor={{ true: '#4E9A64', false: Colors.track }} thumbColor={Colors.white} />
+    </Animated.View>
   );
 }
 

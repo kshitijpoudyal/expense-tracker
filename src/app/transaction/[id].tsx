@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
 import { OptionList, Sheet, TextSheet } from '@/components/sheet';
 import { TransactionRow } from '@/components/transaction-row';
-import { Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row } from '@/components/ui';
+import { Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row, Toggle } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { categories, categoryIds, IGNORE_LABELS, isInflow, type CategoryId, type Ignore, type Split, type Transaction } from '@/data/types';
@@ -39,7 +39,7 @@ export default function TransactionScreen() {
   const history = transactions.filter((x) => x.id !== t.id && x.bankMerchant === t.bankMerchant);
   const close = () => setOpen(null);
   const toggle = (value: boolean, onChange: (v: boolean) => void) => (
-    <Switch value={value} onValueChange={onChange} trackColor={{ true: '#4E9A64', false: Colors.track }} thumbColor={Colors.white} />
+    <Toggle value={value} onValueChange={onChange} />
   );
   const value = (text: string) => (
     <View style={styles.value}>

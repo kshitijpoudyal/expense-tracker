@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Donut } from '@/components/charts';
 import { Screen } from '@/components/screen';
-import { Amount, Card, Divider, EmptyRow, IconBadge, ProgressBar, Row, SectionLabel, Segmented } from '@/components/ui';
+import { Amount, Card, Divider, EmptyRow, IconBadge, ProgressBar, Row, SectionLabel, Segmented, Toggle } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { PERIODS, useFinance, type Period } from '@/data/finance';
 import { categories } from '@/data/types';
@@ -222,7 +222,7 @@ export default function Spending() {
         <Card>
           <View style={styles.toggle}>
             <Text style={styles.toggleText}>Include bills</Text>
-            <Switch value={includeBills} onValueChange={setIncludeBills} trackColor={{ true: '#4E9A64', false: Colors.track }} thumbColor={Colors.white} />
+            <Toggle value={includeBills} onValueChange={setIncludeBills} />
           </View>
           <View style={styles.donut}>
             <Donut data={breakdown.map((c) => ({ value: c.amount, color: c.category.color }))} size={210}>

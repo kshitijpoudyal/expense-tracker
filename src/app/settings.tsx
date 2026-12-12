@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
-import { Avatar, Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row, SectionLabel } from '@/components/ui';
+import { Avatar, Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row, SectionLabel, Toggle } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { useAuth } from '@/lib/auth';
@@ -109,12 +109,7 @@ export default function Settings() {
             <Row
               title={label}
               right={
-                <Switch
-                  value={alerts[label]}
-                  onValueChange={(v) => setAlerts((a) => ({ ...a, [label]: v }))}
-                  trackColor={{ true: '#4E9A64', false: Colors.track }}
-                  thumbColor={Colors.white}
-                />
+                <Toggle value={alerts[label]} onValueChange={(v) => setAlerts((a) => ({ ...a, [label]: v }))} />
               }
             />
           </View>
