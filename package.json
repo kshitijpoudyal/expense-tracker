@@ -22,7 +22,6 @@
     "expo-system-ui": "~57.0.4",
     "expo-updates": "~57.0.26",
     "expo-web-browser": "~57.0.3",
-    "jest-expo": "~57.0.6",
     "plaid": "^48.0.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -43,6 +42,7 @@
     "eslint-config-expo": "~57.0.2",
     "globals": "^14.0.0",
     "jest": "^29.7.0",
+    "jest-expo": "~57.0.6",
     "typescript": "~6.0.3"
   },
   "scripts": {
