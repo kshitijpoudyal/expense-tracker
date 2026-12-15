@@ -15,7 +15,7 @@ Scan the QR code with Expo Go on an Android phone, or press `w` for the web prev
 
 1. Copy `.env.example` to `.env.local` and fill it in. The same names go into Vercel, which hosts the `/api` functions.
 2. In the Supabase SQL Editor, run `supabase/schema.sql`, then every file in `supabase/migrations/` in name order.
-3. For "Forgot password?" to work, open Supabase > Authentication > Email Templates > Reset Password and put the code in the email, for example `<p>Your code is <strong>{{ .Token }}</strong></p>`. The app asks for that code instead of opening a link.
+3. For "Forgot password?" to work, paste `supabase/email-templates/reset-password.html` into Supabase > Authentication > Email Templates > Reset Password. The app asks for the emailed code instead of opening a link. `supabase/email-templates/README.md` also covers sending email through Resend.
 4. Optional: set `PLAID_WEBHOOK_URL` so new transactions arrive without opening the app.
 
 ## Layout
