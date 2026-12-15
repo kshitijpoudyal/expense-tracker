@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
@@ -73,6 +74,14 @@ export default function SignIn() {
               onSubmitEditing={submit}
               style={styles.input}
             />
+            {!creating ? (
+              <Pressable
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/reset-password', params: email.includes('@') ? { email: email.trim() } : {} })}
+                style={styles.forgot}>
+                <Text style={styles.forgotText}>Forgot password?</Text>
+              </Pressable>
+            ) : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {notice ? <Text style={styles.notice}>{notice}</Text> : null}
             <PrimaryButton
@@ -111,6 +120,8 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   button: { marginTop: Spacing.xs },
+  forgot: { alignSelf: 'flex-end' },
+  forgotText: { fontSize: 14, fontWeight: '600', color: Colors.blue },
   error: { fontSize: 14, color: Colors.accent },
   notice: { fontSize: 14, color: Colors.positive },
   toggle: { color: Colors.white, fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: Spacing.xl },
