@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kay Money",
     "slug": "kay-money",
-    "version": "0.0.005",
+    "version": "0.0.006",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kaymoney",
