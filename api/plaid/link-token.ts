@@ -27,7 +27,7 @@ export default endpoint(async ({ user, db, body }) => {
     country_codes: [CountryCode.Us],
     language: 'en',
     webhook: process.env.PLAID_WEBHOOK_URL || undefined,
-    android_package_name: android ? (process.env.PLAID_ANDROID_PACKAGE_NAME ?? 'com.kay.money') : undefined,
+    android_package_name: android ? (process.env.PLAID_ANDROID_PACKAGE_NAME ?? 'com.kshitijstudio.kaymoney') : undefined,
     // Only needed for banks that sign in through OAuth; must match a redirect URI allowed in the Plaid dashboard.
     redirect_uri: android ? undefined : process.env.PLAID_REDIRECT_URI || undefined,
   });

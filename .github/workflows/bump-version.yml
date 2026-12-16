@@ -57,4 +57,4 @@ jobs:
         run: npm ci
       - name: Publish update
         if: steps.token.outputs.present == 'true'
-        run: eas update --channel preview --environment preview --platform android --message "v${{ steps.bump.outputs.version }}" --non-interactive
+        run: eas update --channel preview --environment preview --platform all --message "v${{ steps.bump.outputs.version }}" --non-interactive
