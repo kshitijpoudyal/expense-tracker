@@ -30,7 +30,7 @@ export default function Budget() {
   const billsPaid = spentInMonth('bills', 0);
 
   return (
-    <Screen title="Budget" variant="plain" back rightIcon="ellipsis-horizontal">
+    <Screen title="Budget" variant="plain" back scoped rightIcon="ellipsis-horizontal">
       <View style={styles.monthRow}>
         <View style={styles.month}>
           <Ionicons name="calendar-outline" size={22} color={Colors.ink} />

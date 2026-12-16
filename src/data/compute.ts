@@ -1,6 +1,7 @@
 import { addDays, addMonths, isoDate, monthShort, parseDate } from '@/lib/format';
 
 import { classify } from './classify';
+import { ownerOf } from './scope';
 import {
   categories,
   categoryIds,
@@ -179,7 +180,7 @@ function mergeImported(rows: Rows) {
   return { kept, accountOf, inherited };
 }
 
-export function compute(rows: Rows, user: Finance['user']): Finance {
+export function compute(rows: Rows, user: Finance['user'], me: string | null = null): Finance {
   setCategories(rows.categories);
   const now = new Date();
   const today = startOfDay(now);
@@ -353,7 +354,17 @@ export function compute(rows: Rows, user: Finance['user']): Finance {
 
   return {
     user,
-    accounts: linked.map((a) => ({ id: a.id, name: a.name, institution: a.institution, mask: a.mask, kind: a.kind, balance: Number(a.balance) })),
+    accounts: linked.map((a) => ({
+      id: a.id,
+      name: a.name,
+      institution: a.institution,
+      mask: a.mask,
+      kind: a.kind,
+      balance: Number(a.balance),
+      owner: ownerOf(a, me),
+      visibility: a.visibility ?? 'shared',
+      mine: !a.user_id || a.user_id === me,
+    })),
     totals: {
       checking: sum(['checking']),
       savings: sum(['savings']),

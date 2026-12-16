@@ -39,6 +39,7 @@ function rows(transactions: Rows['transactions'], extra: Partial<Rows> = {}): Ro
     rules: [],
     budgets: [],
     categories: [],
+    members: [],
   };
   return { ...base, ...extra } as Rows;
 }

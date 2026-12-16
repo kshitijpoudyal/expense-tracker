@@ -85,7 +85,24 @@ export type Account = {
   mask: string;
   kind: 'checking' | 'savings' | 'credit' | 'investment' | 'loan';
   balance: number;
+  /** Whose account it is, seen from the signed-in person. */
+  owner: Owner;
+  /** What your partner sees of it. */
+  visibility: Visibility;
+  /** True when you linked it, so you can change who it belongs to and who sees it. */
+  mine: boolean;
 };
+
+export type Owner = 'me' | 'partner' | 'joint';
+export type Visibility = 'shared' | 'balance_only' | 'private';
+export const VISIBILITY_LABELS: Record<Visibility, string> = {
+  shared: 'Shared',
+  balance_only: 'Balance only',
+  private: 'Private',
+};
+
+/** Whose money the screens show: yours, your partner's, or both together. */
+export type Scope = 'me' | 'partner' | 'together';
 
 export type Recurring = {
   id: string;
@@ -181,7 +198,16 @@ export type TransactionPatch = Partial<{
 /** Rows as stored in Supabase. Sample mode builds the same shape, so both run through one code path. */
 export type Rows = {
   /** `source` is `rocket_money` for accounts and transactions brought in from a Rocket Money export; Plaid otherwise. */
-  accounts: { id: string; item_id: string | null; source?: string; name: string; institution: string; mask: string; kind: Account['kind']; balance: number; updated_at: string }[];
+  accounts: {
+    id: string;
+    item_id: string | null;
+    source?: string;
+    /** Who linked it. Absent in sample data, where everything is yours. */
+    user_id?: string;
+    joint?: boolean;
+    visibility?: Visibility;
+    duplicate_of?: string | null;
+    name: string; institution: string; mask: string; kind: Account['kind']; balance: number; updated_at: string }[];
   transactions: {
     id: string;
     account_id: string;
@@ -196,6 +222,7 @@ export type Rows = {
   }[];
   recurring: {
     id: string;
+    item_id?: string;
     name: string;
     amount: number;
     next_date: string | null;
@@ -205,8 +232,8 @@ export type Rows = {
     approximate: boolean;
     transaction_ids: string[];
   }[];
-  snapshots: { day: string; value: number }[];
-  items: { item_id: string; institution_name: string | null; login_required: boolean; last_synced_at: string | null }[];
+  snapshots: { day: string; value: number; user_id?: string }[];
+  items: { item_id: string; user_id?: string; institution_name: string | null; login_required: boolean; last_synced_at: string | null }[];
   edits: {
     transaction_id: string;
     name: string | null;
@@ -221,4 +248,6 @@ export type Rows = {
   rules: { id: string; match: string; rename: string | null; category: string | null; ignore: Ignore | null }[];
   budgets: { category: string; amount: number }[];
   categories: CategoryRow[];
+  /** The people in your household, you included. Empty when you share with no one. */
+  members: { user_id: string; display_name: string; color: string }[];
 };
