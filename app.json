@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.kay.money",
+      "bundleIdentifier": "com.kshitijstudio.kaymoney",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -23,7 +23,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kay.money"
+      "package": "com.kshitijstudio.kaymoney"
     },
     "web": {
       "output": "static",
