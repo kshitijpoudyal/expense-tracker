@@ -7,11 +7,20 @@ import { supabase } from '@/lib/supabase';
 
 import { compute, type Finance } from './compute';
 import * as mock from './mock';
-import type { CategoryId, CategoryRow, Rows, Rule, Split, TransactionPatch } from './types';
+import { scopeRows, type Household } from './scope';
+import type { CategoryId, CategoryRow, Rows, Rule, Scope, Split, TransactionPatch, Visibility } from './types';
 
 export { PERIODS, RANGES, type Bucket, type Finance, type Institution, type Period, type Range, type Totals } from './compute';
 
 type FinanceState = Finance & {
+  household: Household;
+  setScope: (scope: Scope) => void;
+  /** Creates a single-use code your partner enters to join your household. */
+  createInvite: () => Promise<string>;
+  acceptInvite: (code: string) => Promise<void>;
+  leaveHousehold: () => Promise<void>;
+  /** Marks one of your accounts joint, changes what your partner sees, or marks it a copy of theirs. */
+  updateAccount: (id: string, change: Partial<{ joint: boolean; visibility: Visibility; duplicate_of: string | null }>) => Promise<void>;
   /** `sample` means no backend is configured. `empty` means signed in with nothing linked yet. */
   status: 'sample' | 'loading' | 'empty' | 'ready';
   busy: boolean;
@@ -36,7 +45,7 @@ type FinanceState = Finance & {
 // ---------------------------------------------------------------------------------------------
 // Loading and saving
 
-const NO_ROWS: Rows = { accounts: [], transactions: [], recurring: [], snapshots: [], items: [], edits: [], splits: [], rules: [], budgets: [], categories: [] };
+const NO_ROWS: Rows = { accounts: [], transactions: [], recurring: [], snapshots: [], items: [], edits: [], splits: [], rules: [], budgets: [], categories: [], members: [] };
 
 async function fetchRows(): Promise<Rows> {
   const db = supabase!;
@@ -55,18 +64,21 @@ async function fetchRows(): Promise<Rows> {
   };
   type R = Rows;
   const [accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets, categories] = await Promise.all([
-    all<R['accounts'][number]>('accounts', 'id, item_id, source, name, institution, mask, kind, balance, updated_at', [['name', true], ['id', true]]),
+    // Every column, so the app keeps working whether or not the newest migration has been run yet.
+    all<R['accounts'][number]>('accounts', '*', [['name', true], ['id', true]]),
     all<R['transactions'][number]>('transactions', 'id, account_id, merchant, original_name, logo_url, amount, date, category, pending, source', [['date', false], ['id', true]]),
-    all<R['recurring'][number]>('recurring', 'id, name, amount, next_date, frequency, kind, category, approximate, transaction_ids', [['name', true], ['id', true]]),
-    all<R['snapshots'][number]>('net_worth_snapshots', 'day, value', [['day', true]]),
-    all<R['items'][number]>('plaid_items', 'item_id, institution_name, login_required, last_synced_at', [['item_id', true]]),
+    all<R['recurring'][number]>('recurring', 'id, item_id, name, amount, next_date, frequency, kind, category, approximate, transaction_ids', [['name', true], ['id', true]]),
+    all<R['snapshots'][number]>('net_worth_snapshots', '*', [['day', true]]),
+    all<R['items'][number]>('plaid_items', 'item_id, user_id, institution_name, login_required, last_synced_at', [['item_id', true]]),
     all<R['edits'][number]>('transaction_edits', 'transaction_id, name, category, note, tags, ignore, recurring, reviewed', [['transaction_id', true]]),
     all<R['splits'][number]>('transaction_splits', 'id, transaction_id, category, amount', [['id', true]]),
     all<R['rules'][number]>('rules', 'id, match, rename, category, ignore', [['created_at', false], ['id', true]]),
     all<R['budgets'][number]>('budgets', 'category, amount', [['category', true]]),
     all<R['categories'][number]>('categories', 'id, name, color, icon, kind, hidden, sort', [['sort', true], ['id', true]]),
   ]);
-  return { accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets, categories };
+  // Before the household migration there is no members table: you share with no one.
+  const members = await all<R['members'][number]>('household_members', 'user_id, display_name, color', [['joined_at', true]]).catch(() => []);
+  return { accounts, transactions, recurring, snapshots, items, edits, splits, rules, budgets, categories, members };
 }
 
 /** Random version 4 UUID, so new rows can be shown before the database confirms them. */
@@ -94,6 +106,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const syncedFor = useRef<string | null>(null);
+  // Starts on Together; with no partner there is only your own view anyway.
+  const [scope, setScope] = useState<Scope>('together');
 
   const load = async () => {
     const next = await fetchRows();
@@ -162,11 +176,39 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const metadata = session?.user.user_metadata as { full_name?: string } | undefined;
   const email = session?.user.email ?? '';
   const fullName = metadata?.full_name?.trim() || email.split('@')[0] || 'You';
-  const finance = enabled ? compute(rows ?? NO_ROWS, { firstName: fullName.split(' ')[0], fullName, email }) : compute(sample, mock.user);
+  const scoped = scopeRows(enabled ? (rows ?? NO_ROWS) : sample, userId, scope);
+  const finance = enabled ? compute(scoped.rows, { firstName: fullName.split(' ')[0], fullName, email }, userId) : compute(scoped.rows, mock.user);
   const db = supabase!;
 
   const value: FinanceState = {
     ...finance,
+    household: scoped.household,
+    setScope,
+    createInvite: async () => {
+      const { data, error: failed } = await db.rpc('create_household_invite', { my_name: fullName });
+      if (failed) throw new Error(failed.message);
+      await load();
+      return data as string;
+    },
+    acceptInvite: (code) =>
+      run(async () => {
+        const { error: failed } = await db.rpc('accept_household_invite', { invite_code: code, my_name: fullName });
+        if (failed) throw new Error(failed.message);
+        await load();
+        setScope('together');
+      }),
+    leaveHousehold: () =>
+      run(async () => {
+        const { error: failed } = await db.rpc('leave_household');
+        if (failed) throw new Error(failed.message);
+        await load();
+        setScope('me');
+      }),
+    updateAccount: (id, change) =>
+      save(
+        (r) => ({ ...r, accounts: r.accounts.map((a) => (a.id === id ? { ...a, ...change } : a)) }),
+        () => db.from('accounts').update(change).eq('id', id),
+      ),
     status: !enabled ? 'sample' : rows === null ? 'loading' : rows.accounts.length ? 'ready' : 'empty',
     busy,
     error,

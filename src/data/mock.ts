@@ -8,7 +8,7 @@ import type { Account, CategoryId, Rows } from './types';
 
 export const user = { firstName: 'Kay', fullName: 'Kay Sample', email: 'kay@example.com' };
 
-const accounts: Account[] = [
+const accounts: Omit<Account, 'owner' | 'visibility' | 'mine'>[] = [
   { id: 'a1', name: 'Everyday Checking', institution: 'Harbor Bank', mask: '4821', kind: 'checking', balance: 3482.17 },
   { id: 'a2', name: 'High-Yield Savings', institution: 'Harbor Bank', mask: '9034', kind: 'savings', balance: 12640.0 },
   { id: 'a3', name: 'Cashback Card', institution: 'Summit Card', mask: '1177', kind: 'credit', balance: 842.3 },
@@ -101,6 +101,7 @@ export function sampleRows(today = new Date()): Rows {
 
   return {
     categories: [],
+    members: [],
     accounts: accounts.map((a) => ({ ...a, item_id: itemOf(a.institution), updated_at: syncedAt })),
     transactions,
     recurring: [

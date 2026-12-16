@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ScopeSwitch } from '@/components/scope-switch';
 import { Colors, Spacing } from '@/constants/theme';
 import type { IconName } from '@/data/types';
 
@@ -19,6 +20,8 @@ type Props<T extends string> = {
   tabs?: readonly T[];
   activeTab?: T;
   onTab?: (tab: T) => void;
+  /** Shows the Me / Partner / Together switch. On by default for the main tabs. */
+  scoped?: boolean;
   /** Extra content rendered on the gradient, below the title and tabs. */
   header?: ReactNode;
   /** How far the gradient extends behind the first card. */
@@ -35,6 +38,7 @@ export function Screen<T extends string>({
   tabs,
   activeTab,
   onTab,
+  scoped,
   header,
   overlap = 110,
   children,
@@ -73,6 +77,7 @@ export function Screen<T extends string>({
           })}
         </View>
       ) : null}
+      {(scoped ?? onGradient) ? <ScopeSwitch onGradient={onGradient} /> : null}
       {header}
     </View>
   );

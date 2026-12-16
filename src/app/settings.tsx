@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { HouseholdSettings } from '@/components/household-settings';
 import { Screen } from '@/components/screen';
 import { Avatar, Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row, SectionLabel, Toggle } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
@@ -34,6 +35,8 @@ export default function Settings() {
           <Text style={styles.email}>{user.email}</Text>
         </View>
       </Card>
+
+      {sample ? null : <HouseholdSettings />}
 
       {sample ? (
         <>
