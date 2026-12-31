@@ -208,3 +208,17 @@ describe('compute', () => {
     expect(f.accounts).toHaveLength(ACCOUNTS.length);
   });
 });
+
+describe('net worth history', () => {
+  it('names the day of each value', () => {
+    const f = compute(rows([], { snapshots: [{ day: '2026-02-01', value: 100 }, { day: '2026-06-01', value: 200 }, { day: '2026-06-20', value: 300 }] }), user);
+    expect(f.netWorthDays('1M')).toEqual(['2026-06-01', '2026-06-20']);
+    expect(f.netWorthDays('All')).toHaveLength(f.netWorthRange('All').length);
+  });
+
+  it('has as many days as values with a single reading or none', () => {
+    const one = compute(rows([], { snapshots: [{ day: '2026-06-01', value: 200 }] }), user);
+    expect(one.netWorthDays('1M')).toEqual(['2026-06-01', '2026-06-01']);
+    expect(compute(rows([]), user).netWorthDays('1M')).toEqual(['2026-06-20', '2026-06-20']);
+  });
+});

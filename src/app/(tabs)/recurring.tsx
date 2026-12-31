@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Roll, Swap, SwapText, Txt } from '@/components/text';
@@ -9,6 +10,7 @@ import { Amount, Avatar, Card, Row, SectionLabel } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import type { Recurring } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { addDays, DAYS, money, relativeDue } from '@/lib/format';
 import { BLEND } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
@@ -16,6 +18,10 @@ import { makeStyles, useTheme } from '@/lib/theme';
 const TABS = ['Upcoming', 'All'] as const;
 
 export default function RecurringScreen() {
+  return useDesktop() ? <DesktopScreen page="recurring" /> : <MobileRecurring />;
+}
+
+function MobileRecurring() {
   const styles = useStyles();
   const { recurring } = useFinance();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Upcoming');

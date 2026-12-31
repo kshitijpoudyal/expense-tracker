@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { DesktopScreen } from '@/components/desktop';
 import { Loaded, ScreenHeader, useBottomSpace } from '@/components/screen';
 import { OptionList, Sheet } from '@/components/sheet';
 import { Tap } from '@/components/tap';
@@ -9,51 +10,21 @@ import { Icon, Roll, Txt, webOutline } from '@/components/text';
 import { TransactionRow } from '@/components/transaction-row';
 import { Chip, Divider, Link, PrimaryButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { byDay, matches, NO_FILTERS, STATUS_LABELS, STATUSES, type Filters, type Item } from '@/data/filter';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, spendOf, type CategoryId, type Transaction } from '@/data/types';
+import { categories, categoryIds, type CategoryId } from '@/data/types';
 import { transactionsCsv } from '@/lib/csv';
-import { dayHeading, fullDate, isoDate, money } from '@/lib/format';
+import { useDesktop } from '@/lib/desktop';
+import { isoDate, money } from '@/lib/format';
 import { APPEAR, BLEND, REFLOW, VANISH } from '@/lib/motion';
 import { shareText } from '@/lib/share-file';
 import { makeStyles, useTheme } from '@/lib/theme';
 
-const STATUSES = ['all', 'pending', 'unreviewed', 'ignored'] as const;
-type Status = (typeof STATUSES)[number];
-const STATUS_LABELS: Record<Status, string> = { all: 'Any status', pending: 'Pending', unreviewed: 'Not reviewed', ignored: 'Ignored' };
-
-type Filters = { account: string; category: 'all' | CategoryId; tag: string; status: Status };
-const NO_FILTERS: Filters = { account: 'all', category: 'all', tag: 'all', status: 'all' };
-
-function matches(t: Transaction, query: string, f: Filters) {
-  if (f.account !== 'all' && t.accountId !== f.account) return false;
-  if (f.category !== 'all' && t.category !== f.category && !t.splits.some((s) => s.category === f.category)) return false;
-  if (f.tag !== 'all' && !t.tags.includes(f.tag)) return false;
-  if (f.status === 'pending' && !t.pending) return false;
-  if (f.status === 'unreviewed' && t.reviewed) return false;
-  if (f.status === 'ignored' && t.ignore === 'none') return false;
-  if (!query) return true;
-  const text = `${t.merchant}\n${t.description}\n${t.note}\n${t.tags.join(' ')}\n${categories[t.category].name}`.toLowerCase();
-  return text.includes(query);
-}
-
-/** The list is flat so it can be recycled while scrolling: a heading for each day, then that day's rows. */
-type Item = { key: string; day: string; total: number } | { key: string; t: Transaction; first: boolean; last: boolean };
-
-function byDay(transactions: Transaction[]) {
-  const items: Item[] = [];
-  for (let i = 0; i < transactions.length; ) {
-    const { date, daysAgo } = transactions[i];
-    let end = i;
-    while (end < transactions.length && transactions[end].date === date) end++;
-    const day = transactions.slice(i, end);
-    items.push({ key: date, day: daysAgo < 7 ? dayHeading(daysAgo) : fullDate(date), total: day.reduce((sum, t) => sum + spendOf(t), 0) });
-    day.forEach((t, k) => items.push({ key: t.id, t, first: k === 0, last: k === day.length - 1 }));
-    i = end;
-  }
-  return items;
-}
-
 export default function Transactions() {
+  return useDesktop() ? <DesktopScreen page="transactions" /> : <MobileTransactions />;
+}
+
+function MobileTransactions() {
   const styles = useStyles();
   const { c, dark } = useTheme();
   const { accounts, tags, transactions } = useFinance();

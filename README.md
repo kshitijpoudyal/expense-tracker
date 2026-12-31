@@ -35,6 +35,8 @@ npm test
 - `src/constants/theme.ts`: the four color schemes, light and dark
 - `src/lib/motion.ts`: the timing of every animation
 - `src/components/`: screen shell, cards and rows, bottom sheets, SVG charts
+- `src/components/desktop/`: the desktop web layout, a side rail with one file per screen. Windows at least 900 px wide get it (`src/lib/desktop.web.ts`); phone builds carry none of it, because Metro only picks the `.web` files for the web
+- `src/lib/view-transition.web.ts` and `desktop.css`: how desktop screens move into each other
 - `src/data/finance.tsx`: loads bank data, applies your edits and rules, and works out every total
 - `src/data/types.ts`: shared types and categories
 - `api/`: Vercel functions for Plaid: link, exchange, sync, webhook, remove

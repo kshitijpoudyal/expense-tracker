@@ -110,6 +110,8 @@ export type Recurring = {
   amount: number;
   /** Days from today until the next charge. */
   dueIn: number;
+  /** How often it is charged, in Plaid's words, such as MONTHLY. */
+  frequency: string;
   kind: 'subscription' | 'bill';
   category: CategoryId;
   color: string;

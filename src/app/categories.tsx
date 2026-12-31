@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
@@ -9,36 +10,20 @@ import { Tap } from '@/components/tap';
 import { Field, Icon, Txt } from '@/components/text';
 import { Check, Chevron, Chip, IconBadge, PrimaryButton, Row, SectionLabel } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { COLORS, ICONS, newId } from '@/data/category-choices';
 import { useFinance } from '@/data/finance';
 import { CATEGORY_KINDS, categories, categoryIds, isBuiltIn, isHidden, type Category, type CategoryKind, type IconName } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { success, tick } from '@/lib/haptics';
 import { DURATION } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
 
-const COLORS = ['#5742D6', '#D97A12', '#C93A78', '#3D8FE8', '#12998A', '#A347BA', '#4C9A3A', '#C2503A', '#A38600', '#4A6FA5', '#8A5A44', '#A3A0B5'];
-const ICONS: IconName[] = [
-  'pricetag-outline',
-  'home-outline',
-  'flash-outline',
-  'shield-checkmark-outline',
-  'phone-portrait-outline',
-  'people-outline',
-  'heart-outline',
-  'gift-outline',
-  'school-outline',
-  'medkit-outline',
-  'paw-outline',
-  'game-controller-outline',
-  'laptop-outline',
-  'trending-up-outline',
-  'globe-outline',
-  'briefcase-outline',
-  'card-outline',
-  'construct-outline',
-];
+export default function Categories() {
+  return useDesktop() ? <DesktopScreen page="categories" /> : <MobileCategories />;
+}
 
 /** Lists every category, including hidden ones, grouped by what kind of money it is. */
-export default function Categories() {
+function MobileCategories() {
   const styles = useStyles();
   const { transactions } = useFinance();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
@@ -83,14 +68,6 @@ export default function Categories() {
       </Sheet>
     </Screen>
   );
-}
-
-/** A readable id for a new category, unique among the ones that exist. */
-function newId(name: string) {
-  const base = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'category';
-  let id = base;
-  for (let i = 2; id in categories; i++) id = `${base}-${i}`;
-  return id;
 }
 
 function CategoryEditor({ category, onDone }: { category: Category | null; onDone: () => void }) {

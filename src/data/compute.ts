@@ -70,6 +70,8 @@ export type Finance = {
   lastMonthCumulative: number[];
   thisMonthCumulative: number[];
   netWorthRange: (range: Range) => number[];
+  /** The day of each value in `netWorthRange`, as YYYY-MM-DD. */
+  netWorthDays: (range: Range) => string[];
   netWorthMonthChange: number;
   budgets: Budget[];
   rules: Rule[];
@@ -115,16 +117,19 @@ function periodStart(period: Period, stepsBack: number, now: Date) {
   return new Date(now.getFullYear() - stepsBack, 0, 1);
 }
 
+/** When something that was charged on a day is charged again. */
+export function following(date: Date, frequency: string) {
+  if (frequency === 'WEEKLY') return addDays(date, 7);
+  if (frequency === 'BIWEEKLY') return addDays(date, 14);
+  if (frequency === 'SEMI_MONTHLY') return addDays(date, 15);
+  return new Date(date.getFullYear(), date.getMonth() + (frequency === 'ANNUALLY' ? 12 : 1), date.getDate());
+}
+
 /** Rolls a predicted charge date forward until it is today or later. */
 function nextDue(iso: string | null, frequency: string, today: Date) {
   if (!iso) return null;
   let date = parseDate(iso);
-  for (let i = 0; date < today && i < 400; i++) {
-    if (frequency === 'WEEKLY') date = addDays(date, 7);
-    else if (frequency === 'BIWEEKLY') date = addDays(date, 14);
-    else if (frequency === 'SEMI_MONTHLY') date = addDays(date, 15);
-    else date = new Date(date.getFullYear(), date.getMonth() + (frequency === 'ANNUALLY' ? 12 : 1), date.getDate());
-  }
+  for (let i = 0; date < today && i < 400; i++) date = following(date, frequency);
   return daysBetween(today, date);
 }
 
@@ -306,6 +311,11 @@ export function compute(rows: Rows, user: Finance['user'], me: string | null = n
     // A line needs two points; a single reading is drawn flat.
     return values.length === 1 ? [values[0], values[0]] : values;
   };
+  const netWorthDays = (range: Range) => {
+    const days = snapshots.filter((s) => daysBetween(s.date, today) <= RANGE_DAYS[range]).map((s) => isoDate(s.date));
+    if (days.length === 0) days.push(isoDate(today));
+    return days.length === 1 ? [days[0], days[0]] : days;
+  };
   const monthAgo = netWorthRange('1M');
 
   // Bills and subscriptions: Plaid's recurring streams, minus any you switched off, plus any you marked yourself.
@@ -324,7 +334,7 @@ export function compute(rows: Rows, user: Finance['user'], me: string | null = n
       const latest = latestOf(r.transaction_ids ?? []);
       return !latest || edits.get(latest.id)?.recurring !== false;
     })
-    .map((r) => ({ id: r.id, name: r.name, amount: Number(r.amount), dueIn: nextDue(r.next_date, r.frequency, today), kind: r.kind as Recurring['kind'], category: asCategory(r.category) ?? 'other', approximate: r.approximate }));
+    .map((r) => ({ id: r.id, name: r.name, amount: Number(r.amount), dueIn: nextDue(r.next_date, r.frequency, today), frequency: r.frequency, kind: r.kind as Recurring['kind'], category: asCategory(r.category) ?? 'other', approximate: r.approximate }));
   const marked = new Map<string, Transaction>();
   for (const t of transactions) {
     if (edits.get(t.id)?.recurring !== true || inStream.has(t.id)) continue;
@@ -336,6 +346,7 @@ export function compute(rows: Rows, user: Finance['user'], me: string | null = n
     name: t.merchant,
     amount: Math.abs(t.amount),
     dueIn: nextDue(t.date, 'MONTHLY', today),
+    frequency: 'MONTHLY',
     kind: (t.category === 'bills' ? 'bill' : 'subscription') as Recurring['kind'],
     category: t.category,
     approximate: false,
@@ -384,6 +395,7 @@ export function compute(rows: Rows, user: Finance['user'], me: string | null = n
     lastMonthCumulative,
     thisMonthCumulative,
     netWorthRange,
+    netWorthDays,
     netWorthMonthChange: monthAgo[monthAgo.length - 1] - monthAgo[0],
     budgets: rows.budgets
       .map((b) => ({ category: asCategory(b.category), limit: Number(b.amount) }))

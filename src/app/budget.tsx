@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
@@ -10,6 +11,7 @@ import { Card, Chevron, IconBadge, Link, PrimaryButton, ProgressBar, Row, Sectio
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { categories, categoryIds, isSpending, type CategoryId } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { tick } from '@/lib/haptics';
 import { addMonths, money, monthLong } from '@/lib/format';
 import { makeStyles, useTheme } from '@/lib/theme';
@@ -17,6 +19,10 @@ import { makeStyles, useTheme } from '@/lib/theme';
 const whole = (value: number) => money(value, { cents: false });
 
 export default function Budget() {
+  return useDesktop() ? <DesktopScreen page="budget" /> : <MobileBudget />;
+}
+
+function MobileBudget() {
   const styles = useStyles();
   const { c } = useTheme();
   const { budgets, currentIncome, expectedIncome, recurring, setBudget, spentInMonth } = useFinance();

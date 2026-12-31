@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Bars, Donut, Legend } from '@/components/charts';
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Roll, Swap, SwapText, Txt } from '@/components/text';
 import { Amount, Card, Chevron, Divider, EmptyRow, IconBadge, ProgressBar, Row, SectionLabel, Segmented, Toggle, Trailing, Unfold } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { PERIODS, useFinance, type Period } from '@/data/finance';
+import { useDesktop } from '@/lib/desktop';
 import { addMonths, money, monthLong } from '@/lib/format';
 import { makeStyles, useTheme } from '@/lib/theme';
 
@@ -17,6 +19,10 @@ const BREAKDOWNS = ['Categories', 'Tags'] as const;
 const CATEGORY_MONTHS = 6;
 
 export default function Spending() {
+  return useDesktop() ? <DesktopScreen page="spending" /> : <MobileSpending />;
+}
+
+function MobileSpending() {
   const styles = useStyles();
   const { c, tone } = useTheme();
   const router = useRouter();
