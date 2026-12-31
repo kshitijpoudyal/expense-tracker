@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AccountBase, PlaidApi, Transaction, TransactionStream } from 'plaid';
 
 import { check } from './http';
+import { log, logFailure } from './log';
 
 export type Item = { item_id: string; access_token: string; institution_name: string | null; cursor: string | null; webhook: string | null };
 
@@ -199,6 +200,7 @@ export async function recordNetWorth(db: SupabaseClient, userId: string) {
  * to sign in again is flagged for reconnection and does not stop the others.
  */
 export async function syncUser(db: SupabaseClient, plaid: PlaidApi, userId: string) {
+  const started = Date.now();
   const items = check(await db.from('plaid_items').select(ITEM_COLUMNS).eq('user_id', userId)) as Item[];
   const results = await Promise.allSettled(items.map((item) => syncItem(db, plaid, userId, item)));
 
@@ -210,13 +212,18 @@ export async function syncUser(db: SupabaseClient, plaid: PlaidApi, userId: stri
       changed += result.value;
     } else if (RECONNECT_CODES.includes(plaidErrorCode(result.reason) ?? '')) {
       reconnect.push(items[i].item_id);
+      await logFailure(db, result.reason, { level: 'warn', source: 'bank', event: 'bank.sign_in_needed', what: 'A bank wants its owner to sign in again', userId });
     } else {
       failure ??= result.reason;
+      await logFailure(db, result.reason, { source: 'bank', event: 'bank.sync_failed', what: 'A bank could not be synced', userId });
     }
   }
   if (reconnect.length) check(await db.from('plaid_items').update({ login_required: true }).in('item_id', reconnect));
 
   await recordNetWorth(db, userId);
   if (failure) throw failure;
+  if (items.length && !reconnect.length) {
+    await log(db, { level: 'info', source: 'bank', event: 'bank.synced', message: 'Banks synced', userId, detail: { banks: items.length, changes: changed, ms: Date.now() - started } });
+  }
   return { items: items.length, changed, reconnect: reconnect.length };
 }

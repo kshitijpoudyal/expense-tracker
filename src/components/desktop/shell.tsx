@@ -6,11 +6,13 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { css, Press, Tip, useRoom } from '@/components/desktop/kit';
 import { Icon, Txt } from '@/components/text';
 import type { IconName } from '@/data/types';
+import { useAdmin } from '@/lib/admin';
 import { BLEND, CSS_EASE, DURATION } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
 import { transition } from '@/lib/view-transition';
 
-const LINKS: { label: string; icon: IconName; href: Href & string; also?: string; gap?: boolean }[] = [
+type RailLink = { label: string; icon: IconName; href: Href & string; also?: string; gap?: boolean };
+const LINKS: RailLink[] = [
   { label: 'Home', icon: 'home-outline', href: '/' },
   { label: 'Transactions', icon: 'list-outline', href: '/transactions', also: '/transaction/' },
   { label: 'Spending', icon: 'pie-chart-outline', href: '/spending', also: '/category/' },
@@ -21,6 +23,7 @@ const LINKS: { label: string; icon: IconName; href: Href & string; also?: string
   { label: 'Rules', icon: 'flash-outline', href: '/rules' },
   { label: 'Settings', icon: 'settings-outline', href: '/settings', gap: true },
 ];
+const ADMIN: RailLink = { label: 'Admin', icon: 'pulse-outline', href: '/admin' };
 const LINK = 44;
 const PITCH = 48;
 const BREAK = 28;
@@ -67,8 +70,9 @@ function Rail({ color, field }: { color: string; field: string }) {
   const reduced = useReducedMotion();
   const path = usePathname();
   const go = useGo();
-  const active = LINKS.findIndex((l) => l.href === path || (l.also && path.startsWith(l.also)));
-  const topOf = (index: number) => index * PITCH + LINKS.slice(0, index + 1).filter((l) => l.gap).length * BREAK;
+  const links = useAdmin() ? [...LINKS, ADMIN] : LINKS;
+  const active = links.findIndex((l) => l.href === path || (l.also && path.startsWith(l.also)));
+  const topOf = (index: number) => index * PITCH + links.slice(0, index + 1).filter((l) => l.gap).length * BREAK;
 
   return (
     <View role="navigation" aria-label="Main" style={[styles.rail, { width: roomy ? 220 : 76 }, css('km-rail')]}>
@@ -79,7 +83,7 @@ function Rail({ color, field }: { color: string; field: string }) {
             Kay Money
           </Txt>
         ) : null}
-        <View style={{ height: topOf(LINKS.length - 1) + LINK }}>
+        <View style={{ height: topOf(links.length - 1) + LINK }}>
           {active >= 0 ? (
             <Animated.View
               style={[
@@ -94,7 +98,7 @@ function Rail({ color, field }: { color: string; field: string }) {
               ]}
             />
           ) : null}
-          {LINKS.map((link, i) => {
+          {links.map((link, i) => {
             const current = i === active;
             const ink = current ? (dark ? c.ink : c.accent) : color;
             // A real link, so it can be opened in a new tab.

@@ -1,4 +1,5 @@
 import { endpoint, check, HttpError } from '../_lib/http';
+import { log } from '../_lib/log';
 import { plaid } from '../_lib/plaid';
 import { syncUser } from '../_lib/sync';
 
@@ -24,5 +25,6 @@ export default endpoint(async ({ user, db, body }) => {
       { onConflict: 'item_id' },
     ),
   );
+  await log(db, { level: 'info', source: 'bank', event: 'bank.linked', message: 'A bank was linked', userId: user.id });
   return syncUser(db, client, user.id);
 });

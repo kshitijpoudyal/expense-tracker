@@ -1,4 +1,5 @@
 import { admin, check, type Req, type Res } from '../_lib/http';
+import { log, logFailure } from '../_lib/log';
 import { plaid } from '../_lib/plaid';
 import { ITEM_COLUMNS, RECONNECT_CODES, recordNetWorth, syncItem, type Item } from '../_lib/sync';
 
@@ -20,13 +21,17 @@ export default async function webhook(req: Req, res: Res) {
   if (!secret || req.query?.secret !== secret) return res.status(401).json({ error: 'Not allowed.' });
 
   const hook = (req.body && typeof req.body === 'object' ? req.body : {}) as Hook;
+  let db: ReturnType<typeof admin> | null = null;
+  let userId: string | null = null;
+  const detail = { type: hook.webhook_type, code: hook.webhook_code, reason: hook.error?.error_code };
   try {
-    const db = admin();
+    db = admin();
     const found = hook.item_id
       ? (check(await db.from('plaid_items').select(`user_id, ${ITEM_COLUMNS}`).eq('item_id', hook.item_id).maybeSingle()) as (Item & { user_id: string }) | null)
       : null;
     // Plaid also sends hooks for items that have since been removed; there is nothing to do for those.
     if (!found) return res.status(200).json({ ok: true });
+    userId = found.user_id;
 
     if (hook.webhook_type === 'TRANSACTIONS' && TRANSACTION_CODES.includes(hook.webhook_code ?? '')) {
       await syncItem(db, plaid(), found.user_id, found);
@@ -39,10 +44,11 @@ export default async function webhook(req: Req, res: Res) {
         check(await db.from('plaid_items').update({ login_required: false }).eq('item_id', found.item_id));
       }
     }
+    await log(db, { level: 'info', source: 'bank', event: 'bank.webhook', message: `Plaid sent an update: ${hook.webhook_code ?? 'unknown'}`, userId, detail });
     res.status(200).json({ ok: true });
   } catch (e) {
-    // Only Plaid's error body or the message: the full error object carries the Plaid secret in its headers.
-    console.error((e as { response?: { data?: unknown } })?.response?.data ?? (e instanceof Error ? e.message : e));
+    if (db) await logFailure(db, e, { source: 'bank', event: 'bank.webhook_failed', what: 'An update from Plaid could not be handled', userId, detail });
+    else console.error(e instanceof Error ? e.message : 'Unknown error');
     // A failure status makes Plaid retry the hook later.
     res.status(500).json({ error: 'Sync failed.' });
   }

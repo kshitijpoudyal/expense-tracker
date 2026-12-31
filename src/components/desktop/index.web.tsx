@@ -1,5 +1,6 @@
 import { useIsFocused } from 'expo-router';
 
+import { Admin } from '@/components/desktop/admin';
 import { Budget } from '@/components/desktop/budget';
 import { Categories } from '@/components/desktop/categories';
 import { Home } from '@/components/desktop/home';
@@ -24,6 +25,7 @@ const PAGES: Record<DesktopPage, () => React.ReactNode> = {
   categories: Categories,
   rules: Rules,
   settings: Settings,
+  admin: Admin,
 };
 
 /**
