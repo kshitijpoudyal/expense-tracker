@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Extrapolation, interpolate, LayoutAnimationConfig, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { FormScroll, KeyboardSpace } from '@/components/keyboard';
 import { Tap } from '@/components/tap';
 import { Field, Icon, SwapText, Txt } from '@/components/text';
 import { PrimaryButton } from '@/components/ui';
@@ -103,7 +104,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={[styles.fill, emptied && styles.hidden]}>
-        <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+        <KeyboardSpace style={styles.root}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]} pointerEvents={visible ? 'auto' : 'none'}>
             <Pressable style={styles.fill} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
           </Animated.View>
@@ -126,15 +127,15 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
                   </View>
                 </View>
               </GestureDetector>
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+              <FormScroll contentContainerStyle={styles.body}>
                 {/* The panel brings its first content in with it; only later changes animate on their own. */}
                 <LayoutAnimationConfig skipEntering skipExiting>
                   {shown.children}
                 </LayoutAnimationConfig>
-              </ScrollView>
+              </FormScroll>
             </Animated.View>
           </Animated.View>
-        </KeyboardAvoidingView>
+        </KeyboardSpace>
       </GestureHandlerRootView>
     </Modal>
   );
