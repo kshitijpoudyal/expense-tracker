@@ -1,98 +1,96 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
-import { Amount, Avatar, Card, EmptyRow, Row, SectionLabel } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Roll, Swap, SwapText, Txt } from '@/components/text';
+import { Amount, Avatar, Card, Row, SectionLabel } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import type { Recurring } from '@/data/types';
 import { addDays, dayNames, money, relativeDue } from '@/lib/format';
+import { BLEND } from '@/lib/motion';
+import { makeStyles, useTheme } from '@/lib/theme';
 
 const TABS = ['Upcoming', 'All'] as const;
 
 export default function RecurringScreen() {
+  const styles = useStyles();
   const { recurring } = useFinance();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Upcoming');
   const soon = recurring.filter((r) => r.dueIn <= 7);
   const later = recurring.filter((r) => r.dueIn > 7);
-  const soonTotal = soon.reduce((t, r) => t + r.amount, 0);
   const subscriptions = recurring.filter((r) => r.kind === 'subscription');
   const bills = recurring.filter((r) => r.kind === 'bill');
-  const monthly = (list: Recurring[]) => money(list.reduce((t, r) => t + r.amount, 0), { cents: false });
+  const sum = (list: Recurring[]) => money(list.reduce((t, r) => t + r.amount, 0), { cents: false });
 
   return (
     <Screen title="Recurring" tabs={TABS} activeTab={tab} onTab={setTab}>
-      {tab === 'Upcoming' ? (
-        <>
-          <Card style={styles.pad}>
-            <Text style={styles.heading}>Coming up</Text>
-            <Text style={styles.summary}>
-              You have {soon.length} recurring charges{' '}
-              <Text style={styles.bold}>coming up within the next 7 days for {money(soonTotal, { cents: false })}.</Text>
-            </Text>
-            <Calendar dueDays={recurring.map((r) => r.dueIn)} />
-          </Card>
-          <SectionLabel>Coming up</SectionLabel>
-          <List items={soon} />
-          <SectionLabel>Coming later</SectionLabel>
-          <List items={later} />
-        </>
-      ) : (
-        <>
-          <Card style={[styles.pad, styles.totals]}>
-            <Total label="Subscriptions" value={monthly(subscriptions)} count={subscriptions.length} />
-            <View style={styles.totalDivider} />
-            <Total label="Bills" value={monthly(bills)} count={bills.length} />
-          </Card>
-          <SectionLabel>Subscriptions</SectionLabel>
-          <List items={subscriptions} />
-          <SectionLabel>Bills & utilities</SectionLabel>
-          <List items={bills} />
-        </>
-      )}
+      <Swap id={tab}>
+        {tab === 'Upcoming' ? (
+          <>
+            <Card style={styles.pad}>
+              <Txt style={styles.caption}>Due in the next 7 days</Txt>
+              <Roll style={styles.hero}>{sum(soon)}</Roll>
+              <SwapText style={styles.caption}>{`${soon.length} ${soon.length === 1 ? 'charge' : 'charges'}`}</SwapText>
+              <Calendar dueDays={recurring.map((r) => r.dueIn)} />
+            </Card>
+            <SectionLabel>Coming up</SectionLabel>
+            <List items={soon} />
+            <SectionLabel>Later</SectionLabel>
+            <List items={later} />
+          </>
+        ) : (
+          <>
+            <View style={styles.pair}>
+              <Total label="Subscriptions" value={sum(subscriptions)} count={subscriptions.length} />
+              <Total label="Bills" value={sum(bills)} count={bills.length} />
+            </View>
+            <SectionLabel>Subscriptions</SectionLabel>
+            <List items={subscriptions} />
+            <SectionLabel>Bills and utilities</SectionLabel>
+            <List items={bills} />
+          </>
+        )}
+      </Swap>
     </Screen>
   );
 }
 
 function List({ items }: { items: Recurring[] }) {
-  if (items.length === 0) {
-    return (
-      <Card>
-        <EmptyRow>Nothing here yet.</EmptyRow>
-      </Card>
-    );
-  }
   return (
-    <View style={{ gap: Spacing.sm + 2 }}>
-      {items.map((r) => (
-        <Card key={r.id}>
-          <Row
-            left={<Avatar label={r.name} color={r.color} />}
-            title={r.name}
-            subtitle={relativeDue(r.dueIn)}
-            right={<Amount>{`${r.approximate ? '~' : ''}${money(r.amount)}`}</Amount>}
-          />
-        </Card>
-      ))}
-    </View>
+    <RowList
+      items={items}
+      id={(r) => r.id}
+      empty="Nothing here yet."
+      render={(r) => (
+        <Row
+          left={<Avatar label={r.name} color={r.color} />}
+          title={r.name}
+          subtitle={relativeDue(r.dueIn)}
+          right={<Amount>{`${r.approximate ? '~' : ''}${money(r.amount)}`}</Amount>}
+        />
+      )}
+    />
   );
 }
 
 function Total({ label, value, count }: { label: string; value: string; count: number }) {
+  const styles = useStyles();
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.totalLabel}>{label}</Text>
-      <Text style={styles.totalValue}>
-        {value}
-        <Text style={styles.totalUnit}>/mo</Text>
-      </Text>
-      <Text style={styles.totalLabel}>{count} active</Text>
-    </View>
+    <Card style={[styles.pad, { flex: 1, marginHorizontal: 0 }]}>
+      <Txt style={styles.caption}>{label}</Txt>
+      <Roll style={styles.total}>{value}</Roll>
+      <SwapText style={styles.caption}>{`a month, ${count} active`}</SwapText>
+    </Card>
   );
 }
 
 /** Two weeks starting from the Sunday of the current week. */
 function Calendar({ dueDays }: { dueDays: number[] }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   const today = new Date();
   const start = addDays(today, -today.getDay());
   const days = Array.from({ length: 14 }, (_, i) => {
@@ -104,44 +102,46 @@ function Calendar({ dueDays }: { dueDays: number[] }) {
     <View style={styles.calendar}>
       <View style={styles.week}>
         {dayNames.map((d) => (
-          <Text key={d} style={styles.dayName}>
+          <Txt key={d} allowFontScaling={false} style={styles.dayName}>
             {d}
-          </Text>
+          </Txt>
         ))}
       </View>
       {[days.slice(0, 7), days.slice(7)].map((week, w) => (
         <View key={w} style={styles.week}>
-          {week.map((d) => (
-            <View key={d.offset} style={styles.cell}>
-              <View style={[styles.day, d.due && styles.dayDue, d.offset === 0 && styles.dayToday]}>
-                <Text style={[styles.dayText, d.offset < 0 && styles.dayPast, d.offset === 0 && styles.dayTodayText]}>{d.date}</Text>
+          {week.map((d) => {
+            const now = d.offset === 0;
+            return (
+              <View
+                key={d.offset}
+                accessible
+                accessibilityLabel={`${d.date}${now ? ', today' : ''}${d.due ? ', a charge is due' : ''}`}
+                style={styles.cell}>
+                <Animated.View style={[styles.day, { backgroundColor: now ? c.accent : d.due ? c.soft : `${c.soft}00` }, BLEND]}>
+                  <Txt allowFontScaling={false} style={{ fontSize: 15, fontWeight: now || d.due ? '700' : '500', color: now ? c.onAccent : d.due ? c.accent : d.offset < 0 ? c.textSecondary : c.ink }}>
+                    {d.date}
+                  </Txt>
+                </Animated.View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  pad: { padding: Spacing.xl },
-  heading: { fontSize: 26, fontWeight: '600', color: Colors.ink },
-  summary: { fontSize: 16, lineHeight: 24, color: Colors.text, marginTop: Spacing.xs },
-  bold: { fontWeight: '700' },
-  calendar: { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.sm, paddingVertical: Spacing.md, marginTop: Spacing.lg },
-  week: { flexDirection: 'row', paddingHorizontal: Spacing.xs },
-  dayName: { flex: 1, textAlign: 'center', fontSize: 11, color: Colors.textSecondary, marginBottom: Spacing.xs },
-  cell: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-  day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  dayDue: { backgroundColor: Colors.chip },
-  dayToday: { backgroundColor: Colors.ink },
-  dayText: { fontSize: 15, color: Colors.text },
-  dayPast: { color: Colors.textMuted },
-  dayTodayText: { color: Colors.white, fontWeight: '700' },
-  totals: { flexDirection: 'row' },
-  totalDivider: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.border, marginHorizontal: Spacing.lg },
-  totalLabel: { fontSize: 13, color: Colors.textSecondary },
-  totalValue: { fontSize: 26, fontWeight: '600', color: Colors.ink, marginVertical: 2 },
-  totalUnit: { fontSize: 14, fontWeight: '400', color: Colors.textSecondary },
-});
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    pad: { paddingHorizontal: Spacing.xl, paddingVertical: 18 },
+    caption: { fontSize: 14.5, color: c.textSecondary },
+    hero: { fontSize: 40, lineHeight: 48, fontWeight: '700', letterSpacing: -1.4 },
+    pair: { flexDirection: 'row', gap: Spacing.md, marginHorizontal: Spacing.lg },
+    total: { fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.8 },
+    calendar: { marginTop: Spacing.lg, marginHorizontal: -Spacing.sm },
+    week: { flexDirection: 'row' },
+    dayName: { flex: 1, textAlign: 'center', fontSize: 12, color: c.textSecondary, marginBottom: Spacing.xs },
+    cell: { flex: 1, alignItems: 'center', paddingVertical: 3 },
+    day: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  }),
+);

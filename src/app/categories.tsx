@@ -1,15 +1,21 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
-import { Card, Divider, IconBadge, PrimaryButton, Row, SectionLabel } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Tap } from '@/components/tap';
+import { Field, Icon, Txt } from '@/components/text';
+import { Check, Chevron, Chip, IconBadge, PrimaryButton, Row, SectionLabel } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { CATEGORY_KINDS, categories, categoryIds, isBuiltIn, isHidden, type Category, type CategoryKind, type IconName } from '@/data/types';
+import { success, tick } from '@/lib/haptics';
+import { DURATION } from '@/lib/motion';
+import { makeStyles, useTheme } from '@/lib/theme';
 
-const COLORS = ['#7FA3D1', '#E8A0B4', '#8FC6A4', '#F0C987', '#7BC4CF', '#B49AE0', '#F29E7A', '#6C8CE8', '#A9ABB3', '#D98C5F', '#5FAF8F', '#C47AB0'];
+const COLORS = ['#5742D6', '#D97A12', '#C93A78', '#3D8FE8', '#12998A', '#A347BA', '#4C9A3A', '#C2503A', '#A38600', '#4A6FA5', '#8A5A44', '#A3A0B5'];
 const ICONS: IconName[] = [
   'pricetag-outline',
   'home-outline',
@@ -33,6 +39,7 @@ const ICONS: IconName[] = [
 
 /** Lists every category, including hidden ones, grouped by what kind of money it is. */
 export default function Categories() {
+  const styles = useStyles();
   const { transactions } = useFinance();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
   const all = [...categoryIds, ...Object.keys(categories).filter((id) => !categoryIds.includes(id))].map((id) => categories[id]);
@@ -40,35 +47,38 @@ export default function Categories() {
   for (const t of transactions) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
 
   return (
-    <Screen title="Categories" variant="plain" back rightIcon="add" onRight={() => setEditing('new')}>
-      <Text style={styles.intro}>
-        Only Spending categories count toward spending and budgets. Savings & investing is money you kept. Tap a category to rename, recolor or
+    <Screen title="Categories" back action={{ icon: 'add', label: 'New category', onPress: () => setEditing('new') }}>
+      <Txt style={styles.intro}>
+        Only Spending categories count toward spending and budgets. Savings and investing is money you kept. Tap a category to rename, recolor or
         hide it.
-      </Text>
+      </Txt>
       {CATEGORY_KINDS.map(({ kind, label }) => {
         const list = all.filter((c) => c.kind === kind);
         if (!list.length) return null;
         return (
           <View key={kind}>
             <SectionLabel>{label}</SectionLabel>
-            <Card>
-              {list.map((c, i) => (
-                <View key={c.id}>
-                  {i > 0 ? <Divider /> : null}
+            <RowList
+              items={list}
+              id={(c) => c.id}
+              render={(c) => {
+                const count = counts.get(c.id) ?? 0;
+                return (
                   <Row
-                    left={<IconBadge name={c.icon} bg={`${c.color}40`} />}
+                    left={<IconBadge name={c.icon} tint={c.color} />}
                     title={c.name}
-                    subtitle={`${counts.get(c.id) ?? 0} transactions${isHidden(c.id) ? ' · Hidden' : ''}`}
+                    subtitle={`${count} ${count === 1 ? 'transaction' : 'transactions'}${isHidden(c.id) ? ', hidden' : ''}`}
+                    right={<Chevron />}
                     onPress={() => setEditing(c)}
                   />
-                </View>
-              ))}
-            </Card>
+                );
+              }}
+            />
           </View>
         );
       })}
 
-      <Sheet visible={editing !== null} title={editing === 'new' ? 'New Category' : 'Edit Category'} onClose={() => setEditing(null)}>
+      <Sheet visible={editing !== null} title={editing === 'new' ? 'New category' : 'Edit category'} onClose={() => setEditing(null)}>
         {editing !== null ? <CategoryEditor category={editing === 'new' ? null : editing} onDone={() => setEditing(null)} /> : null}
       </Sheet>
     </Screen>
@@ -84,6 +94,8 @@ function newId(name: string) {
 }
 
 function CategoryEditor({ category, onDone }: { category: Category | null; onDone: () => void }) {
+  const styles = useStyles();
+  const { c, tone } = useTheme();
   const { saveCategory } = useFinance();
   const [name, setName] = useState(category?.name ?? '');
   const [kind, setKind] = useState<CategoryKind>(category?.kind ?? 'spending');
@@ -93,45 +105,74 @@ function CategoryEditor({ category, onDone }: { category: Category | null; onDon
   // Income and Transfers decide how money moves through every total, so their kind stays fixed.
   const fixedKind = category?.id === 'income' || category?.id === 'transfer';
 
+  // An older color or icon stays available, even when it isn't one of the choices any more.
+  const colors = category && !COLORS.includes(category.color) ? [category.color, ...COLORS] : COLORS;
+  const icons = category && !ICONS.includes(category.icon) ? [category.icon, ...ICONS] : ICONS;
+
   return (
     <>
-      <Text style={styles.fieldLabel}>Name</Text>
-      <TextInput value={name} onChangeText={setName} style={styles.input} placeholder="e.g. Family support" placeholderTextColor={Colors.textMuted} />
+      <Txt style={styles.label}>Name</Txt>
+      <Field value={name} onChangeText={setName} placeholder="Family support" accessibilityLabel="Name" />
 
       {fixedKind ? null : (
         <>
-          <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Counts as</Text>
+          <Txt style={styles.label}>Counts as</Txt>
           <View style={styles.wrap}>
             {CATEGORY_KINDS.map((k) => (
-              <Pressable key={k.kind} onPress={() => setKind(k.kind)} style={[styles.chip, kind === k.kind && styles.chipActive]}>
-                <Text style={[styles.chipText, kind === k.kind && styles.chipTextActive]}>{k.label}</Text>
-              </Pressable>
+              <Chip key={k.kind} label={k.label} active={kind === k.kind} onPress={() => setKind(k.kind)} />
             ))}
           </View>
         </>
       )}
 
-      <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Color</Text>
+      <Txt style={styles.label}>Color</Txt>
       <View style={styles.wrap}>
-        {COLORS.map((c) => (
-          <Pressable key={c} onPress={() => setColor(c)} style={[styles.swatch, { backgroundColor: c }, color === c && styles.swatchActive]} accessibilityLabel={`Color ${c}`} />
-        ))}
+        {colors.map((value, i) => {
+          const active = value === color;
+          return (
+            <Tap
+              key={value}
+              accessibilityRole="radio"
+              accessibilityLabel={`Color ${i + 1}`}
+              accessibilityState={{ checked: active }}
+              onPress={() => {
+                tick();
+                setColor(value);
+              }}
+              style={[styles.swatch, { borderColor: active ? c.ink : `${c.ink}00` }]}>
+              <View style={[styles.swatchFill, { backgroundColor: tone(value) }]} />
+            </Tap>
+          );
+        })}
       </View>
 
-      <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Icon</Text>
+      <Txt style={styles.label}>Icon</Txt>
       <View style={styles.wrap}>
-        {(category && !ICONS.includes(category.icon) ? [category.icon, ...ICONS] : ICONS).map((i) => (
-          <Pressable key={i} onPress={() => setIcon(i)} style={[styles.iconPick, icon === i && { backgroundColor: `${color}60` }]}>
-            <Ionicons name={i} size={20} color={Colors.ink} />
-          </Pressable>
-        ))}
+        {icons.map((value) => {
+          const active = value === icon;
+          return (
+            <Tap
+              key={value}
+              accessibilityRole="radio"
+              accessibilityLabel={value.replace('-outline', '').replace(/-/g, ' ')}
+              accessibilityState={{ checked: active }}
+              onPress={() => {
+                tick();
+                setIcon(value);
+              }}
+              style={[styles.icon, { backgroundColor: active ? `${tone(color)}2E` : c.background, borderColor: active ? tone(color) : `${c.ink}00` }]}>
+              <Animated.View style={{ transform: [{ scale: active ? 1.1 : 1 }], transitionProperty: 'transform', transitionDuration: DURATION.small }}>
+                <Icon name={value} size={21} />
+              </Animated.View>
+            </Tap>
+          );
+        })}
       </View>
 
       {category && !fixedKind ? (
-        <Pressable onPress={() => setHidden(!hidden)} style={styles.check}>
-          <Ionicons name={hidden ? 'checkbox' : 'square-outline'} size={22} color={hidden ? Colors.ink : Colors.textMuted} />
-          <Text style={styles.checkText}>Hide from category lists{isBuiltIn(category.id) ? '' : ' (past transactions keep it)'}</Text>
-        </Pressable>
+        <View style={{ marginTop: Spacing.lg }}>
+          <Check label={`Hide from category lists${isBuiltIn(category.id) ? '' : ' (past transactions keep it)'}`} on={hidden} onChange={setHidden} />
+        </View>
       ) : null}
 
       <PrimaryButton
@@ -139,6 +180,7 @@ function CategoryEditor({ category, onDone }: { category: Category | null; onDon
         disabled={!name.trim()}
         style={{ marginTop: Spacing.lg }}
         onPress={() => {
+          success();
           const id = category?.id ?? newId(name);
           saveCategory({ id, name: name.trim(), kind: fixedKind ? category!.kind : kind, color, icon, hidden, sort: category ? Math.max(categoryIds.indexOf(category.id), 0) : categoryIds.length });
           onDone();
@@ -148,27 +190,13 @@ function CategoryEditor({ category, onDone }: { category: Category | null; onDon
   );
 }
 
-const styles = StyleSheet.create({
-  intro: { fontSize: 14, lineHeight: 20, color: Colors.textSecondary, marginHorizontal: Spacing.xl + 4, marginVertical: Spacing.lg },
-  fieldLabel: { fontSize: 14, color: Colors.textSecondary, marginBottom: Spacing.sm },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    fontSize: 16,
-    color: Colors.text,
-    backgroundColor: Colors.background,
-  },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.pill, backgroundColor: Colors.chip },
-  chipActive: { backgroundColor: Colors.ink },
-  chipText: { fontSize: 13, color: Colors.text },
-  chipTextActive: { color: Colors.white },
-  swatch: { width: 32, height: 32, borderRadius: 16 },
-  swatchActive: { borderWidth: 3, borderColor: Colors.ink },
-  iconPick: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.chip },
-  check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm, marginTop: Spacing.lg },
-  checkText: { flex: 1, fontSize: 15, color: Colors.text },
-});
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    intro: { fontSize: 14.5, lineHeight: 21, color: c.textSecondary, marginHorizontal: Spacing.xl },
+    label: { fontSize: 14.5, color: c.textSecondary, marginTop: Spacing.lg, marginBottom: Spacing.sm },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+    swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, padding: 3.5 },
+    swatchFill: { flex: 1, borderRadius: 16 },
+    icon: { width: 46, height: 46, borderRadius: 23, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  }),
+);

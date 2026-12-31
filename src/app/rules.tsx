@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
-import { Card, Divider, EmptyRow, IconBadge, PrimaryButton, Row } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Field, SwapText, Txt } from '@/components/text';
+import { Chip, IconBadge, Link, PrimaryButton, Row } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { categories, categoryIds, IGNORE_LABELS, type CategoryId, type Ignore, type Rule } from '@/data/types';
+import { success } from '@/lib/haptics';
+import { makeStyles } from '@/lib/theme';
 
 function describe(rule: Rule) {
   const actions = [
@@ -18,6 +22,7 @@ function describe(rule: Rule) {
 }
 
 export default function Rules() {
+  const styles = useStyles();
   const { rules, deleteRule, transactions } = useFinance();
   // Deleting takes a second tap to confirm.
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -25,42 +30,42 @@ export default function Rules() {
   const [editing, setEditing] = useState<Rule | 'new' | null>(null);
 
   return (
-    <Screen title="Rules" variant="plain" back rightIcon="add" onRight={() => setEditing('new')}>
-      <Text style={styles.intro}>
-        Rules rename, categorize or ignore transactions whose name or statement description contains some text. Add one with +, tap a rule to
-        change it, or create one from any transaction. Changes you make to a single transaction always win over a rule.
-      </Text>
-      <Card>
-        {rules.length === 0 ? <EmptyRow>No rules yet.</EmptyRow> : null}
-        {rules.map((rule, i) => {
+    <Screen title="Rules" back action={{ icon: 'add', label: 'New rule', onPress: () => setEditing('new') }}>
+      <Txt style={styles.intro}>
+        A rule renames, files or ignores every transaction whose name or statement text contains some words. A change you make to one transaction
+        always wins over a rule.
+      </Txt>
+      <RowList
+        items={rules}
+        id={(rule) => rule.id}
+        empty="No rules yet. Add one with the plus at the top, or from any transaction."
+        render={(rule) => {
           const match = rule.match.toLowerCase();
           const count = transactions.filter((t) => `${t.bankMerchant}\n${t.description}`.toLowerCase().includes(match)).length;
           return (
-            <View key={rule.id}>
-              {i > 0 ? <Divider /> : null}
-              <Row
-                left={<IconBadge name="flash-outline" />}
-                title={`Contains “${rule.match}”`}
-                subtitle={`${describe(rule)} · ${count} ${count === 1 ? 'match' : 'matches'}`}
-                onPress={() => setEditing(rule)}
-                right={
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => {
-                      if (confirming !== rule.id) return setConfirming(rule.id);
-                      setConfirming(null);
-                      deleteRule(rule.id);
-                    }}>
-                    <Text style={styles.delete}>{confirming === rule.id ? 'Tap again' : 'Delete'}</Text>
-                  </Pressable>
-                }
-              />
-            </View>
+            <Row
+              left={<IconBadge name="flash-outline" />}
+              title={`Contains “${rule.match}”`}
+              subtitle={`${describe(rule)}, ${count} ${count === 1 ? 'match' : 'matches'}`}
+              subtitleLines={2}
+              onPress={() => setEditing(rule)}
+              right={
+                <Link
+                  tone="warning"
+                  label={confirming === rule.id ? 'Tap again' : 'Delete'}
+                  onPress={() => {
+                    if (confirming !== rule.id) return setConfirming(rule.id);
+                    setConfirming(null);
+                    deleteRule(rule.id);
+                  }}
+                />
+              }
+            />
           );
-        })}
-      </Card>
+        }}
+      />
 
-      <Sheet visible={editing !== null} title={editing === 'new' ? 'New Rule' : 'Edit Rule'} onClose={() => setEditing(null)}>
+      <Sheet visible={editing !== null} title={editing === 'new' ? 'New rule' : 'Edit rule'} onClose={() => setEditing(null)}>
         {editing !== null ? <RuleEditor rule={editing === 'new' ? null : editing} onDone={() => setEditing(null)} /> : null}
       </Sheet>
     </Screen>
@@ -70,6 +75,7 @@ export default function Rules() {
 const IGNORES: Ignore[] = ['none', 'budget', 'all'];
 
 function RuleEditor({ rule, onDone }: { rule: Rule | null; onDone: () => void }) {
+  const styles = useStyles();
   const { addRule, updateRule, transactions } = useFinance();
   const [match, setMatch] = useState(rule?.match ?? '');
   const [rename, setRename] = useState(rule?.rename ?? '');
@@ -79,42 +85,38 @@ function RuleEditor({ rule, onDone }: { rule: Rule | null; onDone: () => void })
   const count = text ? transactions.filter((t) => `${t.bankMerchant}\n${t.description}`.toLowerCase().includes(text)).length : 0;
   const ready = text.length > 0 && (rename.trim().length > 0 || category !== null || (ignore !== null && ignore !== 'none'));
 
-  const chip = (label: string, active: boolean, onPress: () => void) => (
-    <Pressable key={label} onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
-  );
-
   return (
     <>
-      <Text style={styles.fieldLabel}>When the name or statement description contains</Text>
-      <TextInput
-        value={match}
-        onChangeText={setMatch}
-        style={styles.input}
-        autoCapitalize="none"
-        placeholder="e.g. NETFLIX"
-        placeholderTextColor={Colors.textMuted}
-      />
-      <Text style={styles.hint}>{text ? `${count} ${count === 1 ? 'transaction matches' : 'transactions match'}` : ' '}</Text>
+      <Txt style={styles.label}>When the name or statement text contains</Txt>
+      <Field value={match} onChangeText={setMatch} autoCapitalize="none" placeholder="NETFLIX" accessibilityLabel="Text to look for" />
+      <SwapText containerStyle={{ marginTop: Spacing.sm }} style={styles.hint}>
+        {text ? `${count} ${count === 1 ? 'transaction matches' : 'transactions match'}` : 'Type a few letters to see how many match'}
+      </SwapText>
 
-      <Text style={[styles.fieldLabel, { marginTop: Spacing.md }]}>Rename to (optional)</Text>
-      <TextInput value={rename} onChangeText={setRename} style={styles.input} placeholder="Keep the bank's name" placeholderTextColor={Colors.textMuted} />
+      <Txt style={styles.label}>Rename to (optional)</Txt>
+      <Field value={rename} onChangeText={setRename} placeholder="Keep the bank's name" accessibilityLabel="New name" />
 
-      <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Category</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {chip("Don't change", category === null, () => setCategory(null))}
-        {categoryIds.map((c) => chip(categories[c].name, category === c, () => setCategory(c)))}
+      <Txt style={styles.label}>Category</Txt>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -Spacing.xl }} contentContainerStyle={styles.chips}>
+        <Chip label="Don't change" active={category === null} onPress={() => setCategory(null)} />
+        {categoryIds.map((id) => (
+          <Chip key={id} label={categories[id].name} active={category === id} onPress={() => setCategory(id)} />
+        ))}
       </ScrollView>
 
-      <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Ignore</Text>
-      <View style={styles.wrap}>{IGNORES.map((i) => chip(IGNORE_LABELS[i], (ignore ?? 'none') === i, () => setIgnore(i === 'none' ? null : i)))}</View>
+      <Txt style={styles.label}>Ignore</Txt>
+      <View style={styles.wrap}>
+        {IGNORES.map((i) => (
+          <Chip key={i} label={IGNORE_LABELS[i]} active={(ignore ?? 'none') === i} onPress={() => setIgnore(i === 'none' ? null : i)} />
+        ))}
+      </View>
 
       <PrimaryButton
         label="Save rule"
         disabled={!ready}
-        style={{ marginTop: Spacing.lg }}
+        style={{ marginTop: Spacing.xl }}
         onPress={() => {
+          success();
           const next = { match: match.trim(), rename: rename.trim() || null, category, ignore };
           if (rule) updateRule(rule.id, next);
           else addRule(next);
@@ -125,25 +127,12 @@ function RuleEditor({ rule, onDone }: { rule: Rule | null; onDone: () => void })
   );
 }
 
-const styles = StyleSheet.create({
-  intro: { fontSize: 14, lineHeight: 20, color: Colors.textSecondary, marginHorizontal: Spacing.xl + 4, marginVertical: Spacing.lg },
-  delete: { fontSize: 14, fontWeight: '600', color: Colors.accent },
-  fieldLabel: { fontSize: 14, color: Colors.textSecondary, marginBottom: Spacing.sm },
-  hint: { fontSize: 13, color: Colors.textMuted, marginTop: Spacing.xs },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    fontSize: 16,
-    color: Colors.text,
-    backgroundColor: Colors.background,
-  },
-  chips: { gap: Spacing.sm, paddingTop: Spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingTop: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.pill, backgroundColor: Colors.chip },
-  chipActive: { backgroundColor: Colors.ink },
-  chipText: { fontSize: 13, color: Colors.text },
-  chipTextActive: { color: Colors.white },
-});
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    intro: { fontSize: 14.5, lineHeight: 21, color: c.textSecondary, marginHorizontal: Spacing.xl, marginBottom: Spacing.lg },
+    label: { fontSize: 14.5, color: c.textSecondary, marginTop: Spacing.lg, marginBottom: Spacing.sm },
+    hint: { fontSize: 13.5, color: c.textSecondary },
+    chips: { gap: Spacing.sm, paddingHorizontal: Spacing.xl },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  }),
+);
