@@ -84,6 +84,12 @@ export function fullDate(iso: string, today = new Date()) {
   return d.getFullYear() === today.getFullYear() ? longDate(d) : `${longDate(d)}, ${d.getFullYear()}`;
 }
 
+/** "Oct 13", with the year added when it is not this year. */
+export function shortDate(iso: string, today = new Date()) {
+  const d = parseDate(iso);
+  return `${monthShort(d)} ${d.getDate()}${d.getFullYear() === today.getFullYear() ? '' : `, ${d.getFullYear()}`}`;
+}
+
 export function timeAgo(iso: string, now = new Date()) {
   const minutes = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60_000));
   if (minutes < 1) return 'just now';
