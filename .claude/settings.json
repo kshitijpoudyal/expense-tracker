@@ -1,13 +1,20 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true,
-    "brag@brag": true
+    "brag@brag": true,
+    "animation-skills@claude-animation-skills": true
   },
   "extraKnownMarketplaces": {
     "brag": {
       "source": {
         "source": "github",
         "repo": "latent-spaces/brag"
+      }
+    },
+    "claude-animation-skills": {
+      "source": {
+        "source": "github",
+        "repo": "artemnovitckii/claude-animation-skills"
       }
     }
   }
