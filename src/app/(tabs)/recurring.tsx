@@ -9,7 +9,7 @@ import { Amount, Avatar, Card, Row, SectionLabel } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import type { Recurring } from '@/data/types';
-import { addDays, dayNames, money, relativeDue } from '@/lib/format';
+import { addDays, DAYS, money, relativeDue } from '@/lib/format';
 import { BLEND } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
 
@@ -101,7 +101,7 @@ function Calendar({ dueDays }: { dueDays: number[] }) {
   return (
     <View style={styles.calendar}>
       <View style={styles.week}>
-        {dayNames.map((d) => (
+        {DAYS.map((d) => (
           <Txt key={d} allowFontScaling={false} style={styles.dayName}>
             {d}
           </Txt>

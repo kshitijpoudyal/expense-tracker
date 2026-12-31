@@ -15,7 +15,7 @@ import type { IconName } from '@/data/types';
 import { APPEAR, BLEND, VANISH } from '@/lib/motion';
 import { makeStyles } from '@/lib/theme';
 
-export type ScreenAction = { icon: IconName; label: string; onPress: () => void; disabled?: boolean; spinning?: boolean };
+type ScreenAction = { icon: IconName; label: string; onPress: () => void; disabled?: boolean; spinning?: boolean };
 
 type HeaderProps<T extends string> = {
   title: string;

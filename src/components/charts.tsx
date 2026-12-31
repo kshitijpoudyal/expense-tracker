@@ -123,7 +123,7 @@ function AreaPath({ line, width, height, color }: { line: Line; width: number; h
 }
 
 /** Three or so round numbers that cover the range, for the grid lines. */
-export function niceTicks(min: number, max: number) {
+function niceTicks(min: number, max: number) {
   const rough = (max - min) / 3 || 1;
   const size = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * size).find((s) => s >= rough) ?? rough;

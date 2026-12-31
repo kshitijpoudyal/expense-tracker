@@ -12,9 +12,9 @@ import { describeNew } from './news';
 import { scopeRows, type Household } from './scope';
 import type { CategoryId, CategoryRow, Rows, Rule, Scope, Split, TransactionPatch, Visibility } from './types';
 
-export { PERIODS, RANGES, type Bucket, type Finance, type Institution, type Period, type Range, type Totals } from './compute';
+export { PERIODS, RANGES, type Period, type Range } from './compute';
 
-export type Notice = { id: number; text: string; retry?: () => void };
+type Notice = { id: number; text: string; retry?: () => void };
 
 type FinanceState = Finance & {
   household: Household;

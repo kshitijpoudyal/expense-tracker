@@ -34,7 +34,7 @@ function read(): { scheme: SchemeId; mode: Mode } {
 }
 
 /** Mixes a #RRGGBB color toward white. */
-export function lighten(color: string, amount: number) {
+function lighten(color: string, amount: number) {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
   const channel = (at: number) => {
     const v = parseInt(color.slice(at, at + 2), 16);

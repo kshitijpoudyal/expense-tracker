@@ -13,7 +13,7 @@ import { APPEAR, BLEND, CSS_EASE, DURATION, VANISH } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
 
 /** The merchant's logo when the bank provides one, otherwise the category icon. Recurring ones get a badge. */
-export function TransactionIcon({ transaction: t, size = 44 }: { transaction: Transaction; size?: number }) {
+function TransactionIcon({ transaction: t, size = 44 }: { transaction: Transaction; size?: number }) {
   const styles = useStyles();
   const { c } = useTheme();
   const category = categories[t.splits.length ? 'other' : t.category];
@@ -34,7 +34,7 @@ export function TransactionIcon({ transaction: t, size = 44 }: { transaction: Tr
 }
 
 /** What a transaction is filed under, and anything unusual about it: "Groceries, pending". */
-export function describeTransaction(t: Transaction) {
+function describeTransaction(t: Transaction) {
   return [t.splits.length ? 'Split' : categories[t.category].name, t.pending && 'pending', t.ignore === 'all' && 'ignored', t.ignore === 'budget' && 'not in budget']
     .filter(Boolean)
     .join(', ');
