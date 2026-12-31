@@ -13,7 +13,7 @@ import { Strike, TransactionRow } from '@/components/transaction-row';
 import { Amount, Card, Chevron, Divider, EmptyRow, IconBadge, ProgressBar, Row, SectionLabel, SwapIcon, Toggle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, IGNORE_LABELS, isInflow, type CategoryId, type Ignore } from '@/data/types';
+import { categories, IGNORE_LABELS, isInflow, type CategoryId, type Ignore } from '@/data/types';
 import { useDesktop } from '@/lib/desktop';
 import { dayHeading, fullDate, money } from '@/lib/format';
 import { success } from '@/lib/haptics';
@@ -36,7 +36,7 @@ function MobileTransaction() {
   const styles = useStyles();
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { budgets, spentInMonth, transactions, updateTransaction } = useFinance();
+  const { budgets, categoryIds, spentInMonth, transactions, updateTransaction } = useFinance();
   const [open, setOpen] = useState<Open>(null);
   const t = transactions.find((x) => x.id === id);
   const close = () => setOpen(null);

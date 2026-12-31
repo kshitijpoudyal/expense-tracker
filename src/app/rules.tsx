@@ -9,7 +9,7 @@ import { Field, SwapText, Txt } from '@/components/text';
 import { Chip, IconBadge, Link, PrimaryButton, Row } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, IGNORE_LABELS, type CategoryId, type Ignore, type Rule } from '@/data/types';
+import { categories, IGNORE_LABELS, type CategoryId, type Ignore, type Rule } from '@/data/types';
 import { useDesktop } from '@/lib/desktop';
 import { success } from '@/lib/haptics';
 import { makeStyles } from '@/lib/theme';
@@ -82,7 +82,7 @@ const IGNORES: Ignore[] = ['none', 'budget', 'all'];
 
 function RuleEditor({ rule, onDone }: { rule: Rule | null; onDone: () => void }) {
   const styles = useStyles();
-  const { addRule, updateRule, transactions } = useFinance();
+  const { addRule, categoryIds, updateRule, transactions } = useFinance();
   const [match, setMatch] = useState(rule?.match ?? '');
   const [rename, setRename] = useState(rule?.rename ?? '');
   const [category, setCategory] = useState<CategoryId | null>(rule?.category ?? null);

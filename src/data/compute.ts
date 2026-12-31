@@ -75,6 +75,12 @@ export type Finance = {
   netWorthMonthChange: number;
   budgets: Budget[];
   rules: Rule[];
+  /**
+   * The categories you can pick, and all of them with the hidden ones last. New lists whenever your data
+   * changes: screens show these instead of the shared list in types.ts, whose changes React can't see.
+   */
+  categoryIds: CategoryId[];
+  allCategoryIds: CategoryId[];
   /** Every tag in use, alphabetically. */
   tags: string[];
   /** Budget spending for a category in a month (0 is this month, -1 last month). */
@@ -402,6 +408,8 @@ export function compute(rows: Rows, user: Finance['user'], me: string | null = n
       .filter((b): b is Budget => b.category !== null)
       .sort((a, b) => categoryIds.indexOf(a.category) - categoryIds.indexOf(b.category)),
     rules,
+    categoryIds: [...categoryIds],
+    allCategoryIds: [...new Set([...categoryIds, ...Object.keys(categories)])],
     tags: [...new Set(rows.edits.flatMap((e) => e.tags ?? []))].sort((a, b) => a.localeCompare(b)),
     spentInMonth: (category, monthOffset) => {
       const start = addMonths(now, monthOffset);

@@ -6,7 +6,7 @@ import { Field, SwapText, Txt } from '@/components/text';
 import { Check, Chip, Link, Message, PrimaryButton } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, IGNORE_LABELS, type CategoryId, type Split, type Transaction } from '@/data/types';
+import { categories, IGNORE_LABELS, type CategoryId, type Split, type Transaction } from '@/data/types';
 import { money } from '@/lib/format';
 import { success } from '@/lib/haptics';
 import { APPEAR, REFLOW, VANISH } from '@/lib/motion';
@@ -56,7 +56,7 @@ type Part = { key: number; category: CategoryId; amount: string };
 /** Divides a transaction between categories, by exact amounts. */
 export function SplitForm({ transaction: t, onDone }: { transaction: Transaction; onDone: () => void }) {
   const styles = useStyles();
-  const { setSplits } = useFinance();
+  const { categoryIds, setSplits } = useFinance();
   const target = Math.round(Math.abs(t.amount) * 100) / 100;
   const [parts, setParts] = useState<Part[]>(() =>
     t.splits.length

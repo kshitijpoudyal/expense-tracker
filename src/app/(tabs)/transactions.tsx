@@ -12,7 +12,7 @@ import { Chip, Divider, Link, PrimaryButton } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { byDay, matches, NO_FILTERS, STATUS_LABELS, STATUSES, type Filters, type Item } from '@/data/filter';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, type CategoryId } from '@/data/types';
+import { categories, type CategoryId } from '@/data/types';
 import { transactionsCsv } from '@/lib/csv';
 import { useDesktop } from '@/lib/desktop';
 import { isoDate, money } from '@/lib/format';
@@ -27,7 +27,7 @@ export default function Transactions() {
 function MobileTransactions() {
   const styles = useStyles();
   const { c, dark } = useTheme();
-  const { accounts, tags, transactions } = useFinance();
+  const { accounts, categoryIds, tags, transactions } = useFinance();
   const bottom = useBottomSpace();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
