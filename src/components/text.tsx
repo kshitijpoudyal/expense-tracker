@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
-import { StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { Radius, Spacing } from '@/constants/theme';
@@ -27,11 +27,6 @@ function withFamily(style: StyleProp<TextStyle>): TextStyle {
 export function Txt({ style, ...props }: TextProps) {
   const { c } = useTheme();
   return <Animated.Text {...props} style={[{ color: c.ink }, withFamily(style), BLEND_TEXT]} />;
-}
-
-/** Bold or lighter words inside a `Txt`. */
-export function Span({ style, ...props }: TextProps) {
-  return <Text {...props} style={withFamily(style)} />;
 }
 
 export function Icon({ name, size = 22, color, style }: { name: IconName; size?: number; color?: string; style?: StyleProp<TextStyle> }) {

@@ -13,7 +13,7 @@ const MONTHS_LONG = [
   'November',
   'December',
 ];
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function group(n: number) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -47,8 +47,6 @@ export function addMonths(date: Date, months: number) {
 
 export const monthShort = (d: Date) => MONTHS[d.getMonth()];
 export const monthLong = (d: Date) => MONTHS_LONG[d.getMonth()];
-export const dayShort = (d: Date) => DAYS[d.getDay()];
-export const dayNames = DAYS;
 
 export function relativeDue(days: number) {
   if (days === 0) return 'Today';
@@ -60,10 +58,10 @@ export function dayHeading(daysAgo: number, today = new Date()) {
   if (daysAgo === 0) return 'Today';
   if (daysAgo === 1) return 'Yesterday';
   const d = addDays(today, -daysAgo);
-  return `${dayShort(d)}, ${monthShort(d)} ${d.getDate()}`;
+  return `${DAYS[d.getDay()]}, ${monthShort(d)} ${d.getDate()}`;
 }
 
-export function longDate(d: Date) {
+function longDate(d: Date) {
   return `${monthLong(d)} ${d.getDate()}`;
 }
 

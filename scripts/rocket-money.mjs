@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const SOURCE = 'rocket_money';
+const SOURCE = 'rocket_money';
 
 /** Rocket Money categories that have a built-in Kay Money equivalent. Everything else becomes your own category. */
 const BUILT_IN = {
@@ -207,7 +207,7 @@ export function convert(csv, userId, options = {}) {
  * - one of your own categories you used for at least 90% of a merchant's transactions (at least three).
  * Merchant names that carry reference numbers are skipped, since they would never match again.
  */
-export function rulesFrom(transactions, edits, userId) {
+function rulesFrom(transactions, edits, userId) {
   const nameOf = new Map(edits.filter((e) => e.name).map((e) => [e.transaction_id, e.name]));
   const byMerchant = new Map();
   for (const t of transactions) byMerchant.set(t.merchant, [...(byMerchant.get(t.merchant) ?? []), t]);

@@ -9,7 +9,15 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with Expo Go on an Android phone, or press `w` for the web preview.
+Press `w` for the web preview. Phones need a development build (`npx expo run:android` or `npx expo run:ios`), because Plaid Link isn't part of Expo Go.
+
+## Check
+
+```bash
+npx expo lint
+npx tsc --noEmit
+npm test
+```
 
 ## Connect real data
 
@@ -20,12 +28,15 @@ Scan the QR code with Expo Go on an Android phone, or press `w` for the web prev
 
 ## Layout
 
-- `src/app/(tabs)/`: Dashboard, Recurring, Spending, Transactions, More
+- `src/app/(tabs)/`: Home, Recurring, Spending, Transactions, More
 - `src/app/transaction/[id].tsx`: one transaction: rename, category, recurring, ignore, tags, note, rules, split, reviewed
 - `src/app/category/[id].tsx`: month-by-month totals for a category, all spending or a tag, with CSV export
-- `src/app/`: Budget, Net worth, Rules, Settings, Sign in
+- `src/app/`: Budget, Net worth, Categories, Rules, Settings, Sign in, Reset password
+- `src/constants/theme.ts`: the four color schemes, light and dark
+- `src/lib/motion.ts`: the timing of every animation
 - `src/components/`: screen shell, cards and rows, bottom sheets, SVG charts
 - `src/data/finance.tsx`: loads bank data, applies your edits and rules, and works out every total
 - `src/data/types.ts`: shared types and categories
 - `api/`: Vercel functions for Plaid: link, exchange, sync, webhook, remove
-- `supabase/`: database schema and migrations
+- `supabase/`: database schema, migrations and email templates
+- `scripts/import-rocket-money.mjs`: imports a Rocket Money export

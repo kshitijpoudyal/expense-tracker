@@ -1,16 +1,23 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 
-import { AuthShell } from '@/components/auth-shell';
-import { Field } from '@/components/text';
-import { Link, Message, PrimaryButton } from '@/components/ui';
+import { Reveal } from '@/components/reveal';
+import { Field, Icon, SwapText, Txt } from '@/components/text';
+import { Link, Message, PrimaryButton, QuietButton } from '@/components/ui';
+import { useWide, WelcomeFrame } from '@/components/welcome-frame';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { failure } from '@/lib/haptics';
-import { APPEAR, REFLOW, VANISH } from '@/lib/motion';
+import { makeStyles, useTheme } from '@/lib/theme';
 
+/** The first page: what the app does, then signing in or creating an account without leaving it. */
 export default function SignIn() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const { signIn, signUp } = useAuth();
+  const wide = useWide();
+  const [opened, setOpened] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,7 +26,25 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // On a wide screen there is room for the form from the start.
+  const form = opened || wide;
   const ready = email.includes('@') && password.length >= 6 && (!creating || name.trim().length > 0);
+
+  // Android's back button closes the form before it closes the app.
+  useEffect(() => {
+    if (!opened || wide) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setOpened(false);
+      return true;
+    });
+    return () => back.remove();
+  }, [opened, wide]);
+
+  const open = (create: boolean) => {
+    setCreating(create);
+    setError(null);
+    setOpened(true);
+  };
 
   const submit = async () => {
     if (!ready || busy) return;
@@ -43,21 +68,23 @@ export default function SignIn() {
   };
 
   return (
-    <AuthShell
-      title="Kay Money"
-      tagline={creating ? 'Create your account' : 'Sign in to see your money'}
-      link={creating ? 'Already have an account? Sign in' : 'New here? Create an account'}
-      onLink={() => {
-        setCreating((c) => !c);
-        setError(null);
-      }}>
-      <LayoutAnimationConfig skipEntering>
-        {creating ? (
-          <Animated.View key="name" entering={APPEAR} exiting={VANISH}>
+    <WelcomeFrame form={form} onBack={opened && !wide ? () => setOpened(false) : undefined}>
+      <Reveal open={!form}>
+        <View style={styles.choices}>
+          <PrimaryButton label="Create account" onPress={() => open(true)} />
+          <QuietButton label="Sign in" onPress={() => open(false)} />
+        </View>
+      </Reveal>
+      <Reveal open={form}>
+        <SwapText accessibilityRole="header" style={styles.title}>
+          {creating ? 'Create your account' : 'Sign in'}
+        </SwapText>
+        <Reveal open={creating}>
+          <View style={styles.gap}>
             <Field value={name} onChangeText={setName} placeholder="Your name" accessibilityLabel="Your name" autoComplete="name" />
-          </Animated.View>
-        ) : null}
-        <Animated.View key="fields" layout={REFLOW} style={{ gap: 12 }}>
+          </View>
+        </Reveal>
+        <View style={styles.fields}>
           <Field value={email} onChangeText={setEmail} placeholder="Email" accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
           <Field
             value={password}
@@ -69,20 +96,42 @@ export default function SignIn() {
             secureTextEntry
             onSubmitEditing={submit}
           />
-        </Animated.View>
-        {!creating ? (
-          <Animated.View key="forgot" entering={APPEAR} exiting={VANISH} style={{ alignSelf: 'flex-end' }}>
+        </View>
+        <Reveal open={!creating}>
+          <View style={styles.forgot}>
             <Link label="Forgot password?" onPress={() => router.push({ pathname: '/reset-password', params: email.includes('@') ? { email: email.trim() } : {} })} />
-          </Animated.View>
-        ) : null}
-        <Message key="error">{error}</Message>
-        <Message key="notice" tone="positive">
-          {notice}
-        </Message>
-        <Animated.View key="button" layout={REFLOW}>
-          <PrimaryButton label={busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'} onPress={submit} disabled={!ready || busy} />
-        </Animated.View>
-      </LayoutAnimationConfig>
-    </AuthShell>
+          </View>
+        </Reveal>
+        <Reveal open={error !== null}>
+          <Message style={styles.message}>{error}</Message>
+        </Reveal>
+        <Reveal open={notice !== null}>
+          <Message tone="positive" style={styles.message}>
+            {notice}
+          </Message>
+        </Reveal>
+        <PrimaryButton label={busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'} onPress={submit} disabled={!ready || busy} style={styles.submit} />
+        <Link label={creating ? 'Already have an account? Sign in' : 'New here? Create an account'} onPress={() => open(!creating)} style={styles.other} />
+      </Reveal>
+      <View style={styles.promise}>
+        <Icon name="lock-closed-outline" size={16} color={c.textSecondary} />
+        <Txt style={styles.promiseText}>Banks connect through Plaid. Kay Money never sees your bank password.</Txt>
+      </View>
+    </WelcomeFrame>
   );
 }
+
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    choices: { gap: Spacing.sm },
+    title: { fontSize: 24, fontWeight: '700', letterSpacing: -0.6, marginBottom: Spacing.lg },
+    gap: { paddingBottom: Spacing.md },
+    fields: { gap: Spacing.md },
+    forgot: { alignItems: 'flex-end', paddingTop: Spacing.md },
+    message: { paddingTop: Spacing.md },
+    submit: { marginTop: Spacing.lg },
+    other: { paddingVertical: Spacing.lg },
+    promise: { flexDirection: 'row', gap: Spacing.sm, paddingTop: Spacing.md, justifyContent: 'center' },
+    promiseText: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: c.textSecondary },
+  }),
+);

@@ -20,7 +20,7 @@ export const CATEGORY_KINDS: { kind: CategoryKind; label: string }[] = [
   { kind: 'transfer', label: 'Transfer' },
 ];
 
-export const BUILT_IN_CATEGORIES: Category[] = [
+const BUILT_IN_CATEGORIES: Category[] = [
   { id: 'bills', name: 'Bills & Utilities', color: '#5742D6', icon: 'receipt-outline', kind: 'spending' },
   { id: 'dining', name: 'Dining & Drinks', color: '#3D8FE8', icon: 'restaurant-outline', kind: 'spending' },
   { id: 'groceries', name: 'Groceries', color: '#D97A12', icon: 'cart-outline', kind: 'spending' },
