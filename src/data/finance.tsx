@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { friendlyError } from '@/lib/errors';
 import { failure } from '@/lib/haptics';
 import { openPlaidLink } from '@/lib/plaid-link';
 import { supabase } from '@/lib/supabase';
@@ -65,7 +66,7 @@ async function fetchRows(): Promise<Rows> {
       let query = db.from(table).select(columns);
       for (const [column, ascending] of order) query = query.order(column, { ascending });
       const { data, error } = await query.range(from, from + 999);
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       out.push(...(data as T[]));
       if (data.length < 1000) break;
     }
@@ -103,7 +104,6 @@ type Change = (rows: Rows) => Rows;
 
 const FinanceContext = createContext<FinanceState | null>(null);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const { enabled, session } = useAuth();
@@ -130,14 +130,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return next;
   };
 
-  /** Runs an action with the busy flag set, turning a failure into a visible message. */
-  const run = async (action: () => Promise<void>) => {
+  /** Runs an action with the busy flag set, turning a failure into a visible message. `problem` is what to say when the cause means nothing to the user. */
+  const run = async (problem: string, action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
       await action();
     } catch (e) {
-      setError(message(e));
+      setError(friendlyError(e, problem));
     } finally {
       setBusy(false);
     }
@@ -198,7 +198,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         if (!cancelled) {
           setLoaded((current) => (current?.userId === userId ? current : { userId, rows: NO_ROWS }));
-          setError(message(e));
+          setError(friendlyError(e, 'We could not bring your accounts up to date. Try again in a few minutes.'));
         }
       } finally {
         if (!cancelled) setSyncing(false);
@@ -222,21 +222,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     setScope,
     createInvite: async () => {
       const { data, error: failed } = await db.rpc('create_household_invite', { my_name: fullName });
-      if (failed) throw new Error(failed.message);
+      if (failed) throw failed;
       await load();
       return data as string;
     },
     acceptInvite: (code) =>
-      run(async () => {
+      run('We could not join that household. Try again in a few minutes.', async () => {
         const { error: failed } = await db.rpc('accept_household_invite', { invite_code: code, my_name: fullName });
-        if (failed) throw new Error(failed.message);
+        if (failed) throw failed;
         await load();
         setScope('together');
       }),
     leaveHousehold: () =>
-      run(async () => {
+      run('We could not stop sharing. Try again in a few minutes.', async () => {
         const { error: failed } = await db.rpc('leave_household');
-        if (failed) throw new Error(failed.message);
+        if (failed) throw failed;
         await load();
         setScope('me');
       }),
@@ -253,7 +253,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     notice,
     dismissNotice: () => setNotice(null),
     connectBank: () =>
-      run(async () => {
+      run('We could not connect your bank. Try again in a few minutes.', async () => {
         const { linkToken } = await api<{ linkToken: string }>('plaid/link-token', { platform: process.env.EXPO_OS });
         const linked = await openPlaidLink(linkToken);
         if (!linked) return;
@@ -266,18 +266,18 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         }
       }),
     reconnect: (itemId) =>
-      run(async () => {
+      run('We could not reconnect your bank. Try again in a few minutes.', async () => {
         const { linkToken } = await api<{ linkToken: string }>('plaid/link-token', { platform: process.env.EXPO_OS, itemId });
         // Update mode keeps the same access token, so there is nothing to exchange afterwards.
         if (await openPlaidLink(linkToken)) await syncAndLoad();
       }),
     removeInstitution: (itemId) =>
-      run(async () => {
+      run('We could not remove that bank. Try again in a few minutes.', async () => {
         await api('plaid/remove-item', { itemId });
         await load();
       }),
     refresh: () =>
-      run(async () => {
+      run('We could not bring your accounts up to date. Try again in a few minutes.', async () => {
         const before = stored?.transactions ?? [];
         const after = await syncAndLoad();
         notify(describeNew(before, after.transactions) ?? 'Up to date. Nothing new.');

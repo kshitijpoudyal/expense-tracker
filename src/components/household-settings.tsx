@@ -8,6 +8,7 @@ import { Avatar, Card, Chevron, Chip, Divider, IconBadge, Link, Message, Primary
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { VISIBILITY_LABELS, type Visibility } from '@/data/types';
+import { friendlyError } from '@/lib/errors';
 import { makeStyles, useTheme } from '@/lib/theme';
 
 const VISIBILITY_HELP: Record<Visibility, string> = {
@@ -36,7 +37,7 @@ export function HouseholdSettings() {
       setCode(next);
       await Share.share({ message: `Join our household in Kay Money with this code: ${next}. It works once and expires in 7 days.` });
     } catch (e) {
-      setInviteError(e instanceof Error ? e.message : 'Could not create an invite.');
+      setInviteError(friendlyError(e, 'We could not create an invite. Try again in a few minutes.'));
     }
   };
 
