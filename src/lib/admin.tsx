@@ -1,7 +1,10 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/lib/auth';
+import { sendLog } from '@/lib/log';
 import { supabase } from '@/lib/supabase';
+
+const RETRIES = [2000, 10_000, 30_000];
 
 /** Null while it is still being looked up. */
 const AdminContext = createContext<boolean | null>(null);
@@ -19,11 +22,23 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    supabase!.rpc('is_admin').then(({ data }) => {
-      if (!cancelled) setAnswer({ userId, admin: data === true });
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async (tries: number) => {
+      const { data, error } = await supabase!.rpc('is_admin');
+      if (cancelled) return;
+      if (!error) return setAnswer({ userId, admin: data === true });
+      // A failed check is not a no: ask again, a little later each time, before giving up.
+      if (tries < RETRIES.length) {
+        timer = setTimeout(() => ask(tries + 1), RETRIES[tries]);
+        return;
+      }
+      setAnswer({ userId, admin: false });
+      sendLog({ level: 'error', source: 'app', event: 'app.admin_check_failed', message: `Could not check who is an admin: ${error.message}`, detail: { code: error.code } });
+    };
+    ask(0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [userId]);
 
