@@ -1,4 +1,5 @@
 import { endpoint, check, HttpError } from '../_lib/http';
+import { log } from '../_lib/log';
 import { plaid } from '../_lib/plaid';
 
 /** Disconnects an institution at Plaid and deletes everything stored for it. */
@@ -12,4 +13,5 @@ export default endpoint(async ({ user, db, body }) => {
   await plaid().itemRemove({ access_token: item.access_token });
   // Accounts, transactions and recurring charges go with it through cascading deletes.
   check(await db.from('plaid_items').delete().eq('item_id', item.item_id));
+  await log(db, { level: 'info', source: 'bank', event: 'bank.removed', message: 'A bank was removed', userId: user.id });
 });

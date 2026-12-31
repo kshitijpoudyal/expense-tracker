@@ -1,4 +1,5 @@
 import { UserError } from '@/lib/errors';
+import { sendLog } from '@/lib/log';
 
 import type { LinkResult } from './plaid-link';
 
@@ -6,7 +7,7 @@ type PlaidWeb = {
   create(config: {
     token: string;
     onSuccess: (publicToken: string, metadata: { institution: { institution_id: string; name: string } | null }) => void;
-    onExit: (error: { display_message?: string | null; error_message?: string } | null) => void;
+    onExit: (error: { display_message?: string | null; error_message?: string; error_code?: string } | null) => void;
   }): { open(): void };
 };
 
@@ -38,7 +39,11 @@ export async function openPlaidLink(token: string): Promise<LinkResult | null> {
             publicToken,
             institution: metadata.institution ? { id: metadata.institution.institution_id, name: metadata.institution.name } : null,
           }),
-        onExit: (error) => (error ? reject(error.display_message ? new UserError(error.display_message) : new Error(error.error_message)) : resolve(null)),
+        onExit: (error) => {
+          if (!error) return resolve(null);
+          sendLog({ level: 'warn', source: 'app', event: 'app.bank_link_failed', message: `Linking a bank stopped: ${error.error_message ?? error.error_code ?? 'no reason given'}`, detail: { code: error.error_code } });
+          reject(error.display_message ? new UserError(error.display_message) : new Error(error.error_message));
+        },
       })
       .open();
   });

@@ -13,8 +13,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { DesktopShell } from '@/components/desktop';
 import { NoticeHost } from '@/components/notice';
 import { FinanceProvider } from '@/data/finance';
+import { AdminProvider } from '@/lib/admin';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useDesktop } from '@/lib/desktop';
+import { logCrashes } from '@/lib/log';
 import '@/lib/desktop.css';
 import { ThemeProvider, useTheme } from '@/lib/theme';
 import { useEntered } from '@/lib/view-transition';
@@ -23,15 +25,19 @@ import { useEntered } from '@/lib/view-transition';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ duration: 250, fade: true });
 
+logCrashes();
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
         <AuthProvider>
-          <FinanceProvider>
-            <Navigator />
-            <NoticeHost />
-          </FinanceProvider>
+          <AdminProvider>
+            <FinanceProvider>
+              <Navigator />
+              <NoticeHost />
+            </FinanceProvider>
+          </AdminProvider>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -79,6 +85,7 @@ function Screens({ signedIn: allowed }: { signedIn: boolean }) {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background }, animation: desktop ? 'none' : reduced ? 'fade' : 'default' }}>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ animation: desktop ? 'none' : 'fade' }} />
+            <Stack.Screen name="admin" />
             <Stack.Screen name="budget" />
             <Stack.Screen name="categories" />
             <Stack.Screen name="category/[id]" />

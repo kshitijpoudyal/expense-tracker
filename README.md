@@ -24,14 +24,15 @@ npm test
 1. Copy `.env.example` to `.env.local` and fill it in. The same names go into Vercel, which hosts the `/api` functions.
 2. In the Supabase SQL Editor, run `supabase/schema.sql`, then every file in `supabase/migrations/` in name order.
 3. For "Forgot password?" to work, paste `supabase/email-templates/reset-password.html` into Supabase > Authentication > Email Templates > Reset Password. The app asks for the emailed code instead of opening a link. `supabase/email-templates/README.md` also covers sending email through Resend.
-4. Optional: set `PLAID_WEBHOOK_URL` so new transactions arrive without opening the app.
+4. To open the admin panel, make yourself an admin with the statement at the top of `supabase/migrations/20261231000000_admin_logs.sql`. It shows sign-ins, bank syncs, webhooks, the daily sync and errors from the last 30 days.
+5. Optional: set `PLAID_WEBHOOK_URL` so new transactions arrive without opening the app.
 
 ## Layout
 
 - `src/app/(tabs)/`: Home, Recurring, Spending, Transactions, More
 - `src/app/transaction/[id].tsx`: one transaction: rename, category, recurring, ignore, tags, note, rules, split, reviewed
 - `src/app/category/[id].tsx`: month-by-month totals for a category, all spending or a tag, with CSV export
-- `src/app/`: Budget, Net worth, Categories, Rules, Settings, Sign in, Reset password
+- `src/app/`: Budget, Net worth, Categories, Rules, Settings, Admin, Sign in, Reset password
 - `src/constants/theme.ts`: the four color schemes, light and dark
 - `src/lib/motion.ts`: the timing of every animation
 - `src/components/`: screen shell, cards and rows, bottom sheets, SVG charts

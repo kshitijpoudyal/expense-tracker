@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
+import { log, logFailure } from './log';
+
 // Vercel's Node.js request and response helpers, reduced to what these functions use.
 export type Req = {
+  url?: string;
   method?: string;
   headers: Record<string, string | string[] | undefined>;
   query?: Record<string, string | string[] | undefined>;
@@ -33,15 +36,20 @@ export function admin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/** Requests are authorised by a bearer token, never cookies, so any origin may call. */
+export function allowAnyOrigin(res: Res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+}
+
 /** Wraps a POST endpoint: CORS, sign-in check and error reporting. */
 export function endpoint(run: (ctx: Context) => Promise<unknown>) {
   return async (req: Req, res: Res) => {
-    // Requests are authorised by a bearer token, never cookies, so any origin may call.
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    allowAnyOrigin(res);
     if (req.method === 'OPTIONS') return res.status(204).end();
 
+    let caller: { db: SupabaseClient; userId: string } | null = null;
     try {
       if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
       const db = admin();
@@ -51,17 +59,26 @@ export function endpoint(run: (ctx: Context) => Promise<unknown>) {
       const { data, error } = await db.auth.getUser(token);
       if (error || !data.user) throw new HttpError(401, 'Your session has expired. Sign in again.');
 
+      caller = { db, userId: data.user.id };
+
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       res.status(200).json((await run({ user: data.user, db, body })) ?? { ok: true });
     } catch (e) {
       // A server fault is ours to read in the logs. The user only hears that it did not work.
-      if (e instanceof HttpError && e.status < 500) return res.status(e.status).json({ error: e.message });
-      // Log Plaid's error body or the message only: the full error object carries the request headers, which hold the Plaid secret.
-      console.error((e as { response?: { data?: unknown } })?.response?.data ?? (e instanceof Error ? e.message : e));
+      if (e instanceof HttpError && e.status < 500) {
+        // Only what signed-in people run into is logged, so a stranger can't fill the log.
+        if (caller) await log(caller.db, { level: 'warn', source: 'server', event: 'server.refused', message: e.message, userId: caller.userId, detail: { path: pathOf(req), status: e.status } });
+        return res.status(e.status).json({ error: e.message });
+      }
+      if (caller) await logFailure(caller.db, e, { source: 'server', event: 'server.failed', what: `${pathOf(req)} failed`, userId: caller.userId, detail: { path: pathOf(req) } });
+      // Without a caller there may be no database to log to. Only the message: the full object can carry secrets.
+      else console.error(e instanceof Error ? e.message : 'Unknown error');
       res.status(e instanceof HttpError ? e.status : 500).json({ error: plaidMessage(e) ?? 'Something went wrong. Try again in a few minutes.' });
     }
   };
 }
+
+const pathOf = (req: Req) => (req.url ?? '').split('?')[0];
 
 /** Plaid errors arrive as axios errors. Only `display_message` is written for users; `error_message` is for developers. */
 function plaidMessage(e: unknown) {
