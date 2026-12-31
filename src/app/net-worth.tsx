@@ -2,28 +2,28 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Roll, Swap, SwapText, Txt } from '@/components/text';
 import { Amount, Card, Divider, IconBadge, Row, SectionLabel, Segmented, Trailing, TrendPill } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { RANGES, useFinance, type Range } from '@/data/finance';
-import type { Account, IconName } from '@/data/types';
+import { KIND_ICON } from '@/data/groups';
+import type { Account } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { compactMoney, money } from '@/lib/format';
 import { makeStyles } from '@/lib/theme';
 
 const TABS = ['Summary', 'Assets', 'Debt'] as const;
 
-const KIND_ICON: Record<Account['kind'], IconName> = {
-  checking: 'wallet-outline',
-  savings: 'cash-outline',
-  investment: 'trending-up-outline',
-  credit: 'card-outline',
-  loan: 'car-outline',
-};
 const RANGE_WORDS: Record<Range, string> = { '1M': 'in a month', '3M': 'in 3 months', '6M': 'in 6 months', '1Y': 'in a year', All: 'since the start' };
 
 export default function NetWorth() {
+  return useDesktop() ? <DesktopScreen page="net-worth" /> : <MobileNetWorth />;
+}
+
+function MobileNetWorth() {
   const styles = useStyles();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Summary');
   const [range, setRange] = useState<Range>('6M');

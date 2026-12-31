@@ -1,18 +1,20 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { OptionList, Sheet, TextSheet, usePick } from '@/components/sheet';
 import { Tap } from '@/components/tap';
-import { Field, Icon, Roll, SwapText, Txt } from '@/components/text';
+import { Icon, Roll, SwapText, Txt } from '@/components/text';
+import { RuleForm, SplitForm } from '@/components/transaction-forms';
 import { Strike, TransactionRow } from '@/components/transaction-row';
-import { Amount, Card, Check, Chevron, Chip, Divider, EmptyRow, IconBadge, Link, Message, PrimaryButton, ProgressBar, Row, SectionLabel, SwapIcon, Toggle } from '@/components/ui';
+import { Amount, Card, Chevron, Divider, EmptyRow, IconBadge, ProgressBar, Row, SectionLabel, SwapIcon, Toggle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, IGNORE_LABELS, isInflow, type CategoryId, type Ignore, type Split, type Transaction } from '@/data/types';
+import { categories, categoryIds, IGNORE_LABELS, isInflow, type CategoryId, type Ignore } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { dayHeading, fullDate, money } from '@/lib/format';
 import { success } from '@/lib/haptics';
 import { APPEAR, REFLOW, VANISH } from '@/lib/motion';
@@ -25,6 +27,12 @@ const IGNORES = Object.keys(IGNORE_LABELS) as Ignore[];
 const HISTORY = 12;
 
 export default function TransactionScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // On desktop a transaction opens beside the list.
+  return useDesktop() ? <Redirect href={{ pathname: '/transactions', params: { id } }} /> : <MobileTransaction />;
+}
+
+function MobileTransaction() {
   const styles = useStyles();
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -250,124 +258,6 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RuleForm({ transaction: t, onDone }: { transaction: Transaction; onDone: () => void }) {
-  const styles = useStyles();
-  const { addRule } = useFinance();
-  const [match, setMatch] = useState(t.bankMerchant);
-  const renamed = t.merchant !== t.bankMerchant;
-  const [rename, setRename] = useState(renamed);
-  const [category, setCategory] = useState(true);
-  const [ignore, setIgnore] = useState(t.ignore !== 'none');
-  const ready = match.trim().length > 0 && (rename || category || ignore);
-
-  return (
-    <>
-      <Txt style={styles.fieldLabel}>When the name or statement description contains</Txt>
-      <Field value={match} onChangeText={setMatch} autoCapitalize="none" accessibilityLabel="Text to look for" />
-      <Txt style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Then</Txt>
-      {renamed ? <Check label={`Rename to “${t.merchant}”`} on={rename} onChange={setRename} /> : null}
-      <Check label={`Set category to ${categories[t.category].name}`} on={category} onChange={setCategory} />
-      {t.ignore !== 'none' ? <Check label={`Ignore ${IGNORE_LABELS[t.ignore].toLowerCase()}`} on={ignore} onChange={setIgnore} /> : null}
-      <Txt style={styles.hint}>The rule applies to past and future transactions. Changes you make to a single transaction still win.</Txt>
-      <PrimaryButton
-        label="Save rule"
-        disabled={!ready}
-        style={{ marginTop: Spacing.lg }}
-        onPress={() => {
-          success();
-          addRule({
-            match: match.trim(),
-            rename: renamed && rename ? t.merchant : null,
-            category: category ? t.category : null,
-            ignore: ignore && t.ignore !== 'none' ? t.ignore : null,
-          });
-          onDone();
-        }}
-      />
-    </>
-  );
-}
-
-type Part = { key: number; category: CategoryId; amount: string };
-
-function SplitForm({ transaction: t, onDone }: { transaction: Transaction; onDone: () => void }) {
-  const styles = useStyles();
-  const { setSplits } = useFinance();
-  const target = Math.round(Math.abs(t.amount) * 100) / 100;
-  const [parts, setParts] = useState<Part[]>(() =>
-    t.splits.length
-      ? t.splits.map((s, i) => ({ key: i, category: s.category, amount: s.amount.toFixed(2) }))
-      : [
-          // Starts as an even split for the user to adjust.
-          { key: 0, category: t.category, amount: (Math.ceil((target / 2) * 100) / 100).toFixed(2) },
-          { key: 1, category: 'other', amount: (target - Math.ceil((target / 2) * 100) / 100).toFixed(2) },
-        ],
-  );
-  const amounts = parts.map((p) => Number(p.amount.replace(/[^0-9.]/g, '')) || 0);
-  const remaining = Math.round((target - amounts.reduce((a, b) => a + b, 0)) * 100) / 100;
-  const valid = parts.length >= 2 && remaining === 0 && amounts.every((a) => a > 0);
-  const update = (key: number, change: Partial<Part>) => setParts((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));
-
-  return (
-    <>
-      <Txt style={styles.hint}>Divide {money(target, { cents: true })} between categories. The parts must add up to the full amount.</Txt>
-      <LayoutAnimationConfig skipEntering>
-        {parts.map((p, i) => (
-          <Animated.View key={p.key} entering={APPEAR} exiting={VANISH} layout={REFLOW} style={{ marginTop: Spacing.lg }}>
-            <View style={styles.partTop}>
-              <SwapText style={styles.partLabel}>{`Part ${i + 1}`}</SwapText>
-              {parts.length > 2 ? <Link label="Remove" tone="warning" onPress={() => setParts((list) => list.filter((x) => x.key !== p.key))} /> : null}
-            </View>
-            <Field value={p.amount} onChangeText={(amount) => update(p.key, { amount })} keyboardType="decimal-pad" placeholder="0.00" accessibilityLabel={`Amount of part ${i + 1}`} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chips}>
-              {categoryIds.map((id) => (
-                <Chip key={id} label={categories[id].name} active={p.category === id} onPress={() => update(p.key, { category: id })} />
-              ))}
-            </ScrollView>
-          </Animated.View>
-        ))}
-      </LayoutAnimationConfig>
-      <Animated.View layout={REFLOW} style={styles.addPart}>
-        <Link
-          label="Add a part"
-          onPress={() => setParts((list) => [...list, { key: Math.max(...list.map((p) => p.key)) + 1, category: 'other', amount: remaining > 0 ? remaining.toFixed(2) : '' }])}
-        />
-      </Animated.View>
-      <Message tone={valid ? 'positive' : 'warning'}>
-        {remaining > 0
-          ? `${money(remaining, { cents: true })} left to assign`
-          : remaining < 0
-            ? `${money(-remaining, { cents: true })} too much`
-            : valid
-              ? 'Fully split'
-              : 'Every part needs an amount'}
-      </Message>
-      <PrimaryButton
-        label="Save split"
-        disabled={!valid}
-        style={{ marginTop: Spacing.lg }}
-        onPress={() => {
-          success();
-          setSplits(t.id, parts.map((p, i): Split => ({ category: p.category, amount: amounts[i] })));
-          onDone();
-        }}
-      />
-      {t.splits.length ? (
-        <View style={styles.unsplit}>
-          <Link
-            label="Remove split"
-            tone="warning"
-            onPress={() => {
-              setSplits(t.id, []);
-              onDone();
-            }}
-          />
-        </View>
-      ) : null}
-    </>
-  );
-}
-
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     hero: { alignItems: 'center', gap: Spacing.xs, paddingHorizontal: Spacing.xl, paddingTop: Spacing.md, paddingBottom: Spacing.xxl },
@@ -381,12 +271,5 @@ const useStyles = makeStyles((c) =>
     bank: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.lg, gap: Spacing.md },
     factLabel: { fontSize: 13.5, color: c.textSecondary, marginBottom: 1 },
     hint: { fontSize: 14.5, lineHeight: 21, color: c.textSecondary, marginVertical: Spacing.sm },
-    fieldLabel: { fontSize: 14.5, color: c.textSecondary, marginBottom: Spacing.sm },
-    partTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
-    partLabel: { fontSize: 14.5, color: c.textSecondary },
-    chipRow: { marginHorizontal: -Spacing.xl },
-    chips: { gap: Spacing.sm, paddingTop: Spacing.md, paddingHorizontal: Spacing.xl },
-    addPart: { alignSelf: 'flex-start', marginVertical: Spacing.lg },
-    unsplit: { alignItems: 'center', marginTop: Spacing.lg },
   }),
 );

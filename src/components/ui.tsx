@@ -182,7 +182,7 @@ export function Amount({ children, tone, style }: { children: string; tone?: 'po
 }
 
 /** Starts empty and fills once the screen is showing, then follows every change. */
-export function ProgressBar({ value, color, height = 8 }: { value: number; color?: string; height?: number }) {
+export function ProgressBar({ value, color, height = 8, clear }: { value: number; color?: string; height?: number; /** Leaves out the empty part, for bars compared with each other. */ clear?: boolean }) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
   const target = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -192,7 +192,7 @@ export function ProgressBar({ value, color, height = 8 }: { value: number; color
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: c.track, overflow: 'hidden' }, BLEND]}>
+    <Animated.View style={[{ height, borderRadius: height / 2, backgroundColor: clear ? `${c.track}00` : c.track, overflow: 'hidden' }, BLEND]}>
       <Animated.View
         style={{
           position: 'absolute',

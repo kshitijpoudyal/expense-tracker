@@ -123,7 +123,7 @@ function AreaPath({ line, width, height, color }: { line: Line; width: number; h
 }
 
 /** Three or so round numbers that cover the range, for the grid lines. */
-function niceTicks(min: number, max: number) {
+export function niceTicks(min: number, max: number) {
   const rough = (max - min) / 3 || 1;
   const size = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * size).find((s) => s >= rough) ?? rough;
@@ -146,6 +146,7 @@ export function LineChart({
   xLabels,
   onScrub,
   label,
+  bare,
 }: {
   values: number[];
   compare?: number[];
@@ -159,6 +160,8 @@ export function LineChart({
   onScrub?: (index: number | null) => void;
   /** What the chart shows, for screen readers. */
   label: string;
+  /** Only the line, without the scale beside it, for a small chart. */
+  bare?: boolean;
 }) {
   const styles = useStyles();
   const { c } = useTheme();
@@ -225,8 +228,8 @@ export function LineChart({
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.chart}>
-      <View style={{ width: 46, height }}>
-        {ticks.map((t) => (
+      <View style={{ width: bare ? 0 : 46, height }}>
+        {(bare ? [] : ticks).map((t) => (
           <Animated.View key={t} entering={APPEAR} exiting={VANISH} style={[styles.yLabel, { top: TOP + (1 - (t - min) / (max - min)) * (height - TOP) - 9 }]}>
             <Txt allowFontScaling={false} numberOfLines={1} style={styles.axis}>
               {yLabel(t)}
@@ -237,7 +240,7 @@ export function LineChart({
       <View style={{ flex: 1 }}>
         <GestureDetector gesture={gesture} touchAction="pan-y" userSelect="none">
           <View style={{ height }} collapsable={false} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-            {ticks.map((t) => (
+            {(bare ? [] : ticks).map((t) => (
               <Animated.View
                 key={t}
                 entering={APPEAR}
@@ -308,6 +311,7 @@ export function Donut({
   stroke = 26,
   selected,
   onSelect,
+  onHover,
   children,
 }: {
   data: Slice[];
@@ -315,6 +319,8 @@ export function Donut({
   stroke?: number;
   selected?: string | null;
   onSelect?: (id: string) => void;
+  /** Gets the arc the pointer is on. Only on the web. */
+  onHover?: (id: string) => void;
   children?: ReactNode;
 }) {
   const { c } = useTheme();
@@ -346,6 +352,7 @@ export function Donut({
             gap={data.length > 1 ? 3 : 0}
             state={!selected ? 'plain' : selected === a.id ? 'selected' : 'quiet'}
             onPress={onSelect ? () => onSelect(a.id) : undefined}
+            onEnter={onHover ? () => onHover(a.id) : undefined}
           />
         ))}
       </Svg>
@@ -379,6 +386,7 @@ function Arc({
   gap,
   state,
   onPress,
+  onEnter,
 }: {
   start: number;
   end: number;
@@ -388,6 +396,7 @@ function Arc({
   gap: number;
   state: 'plain' | 'selected' | 'quiet';
   onPress?: () => void;
+  onEnter?: () => void;
 }) {
   const reduced = useReducedMotion();
   // The ring opens clockwise from the top the first time it shows.
@@ -412,7 +421,8 @@ function Arc({
     strokeWidth: stroke + lift.get() * 6,
     strokeOpacity: 1 - quiet.get() * 0.65,
   }));
-  return <AnimatedPath animatedProps={props} stroke={color} fill="none" onPress={onPress} />;
+  const pointer = onEnter ? { onPointerEnter: onEnter } : null;
+  return <AnimatedPath animatedProps={props} stroke={color} fill="none" onPress={onPress} {...pointer} />;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -428,6 +438,7 @@ export function Bars({
   onSelect,
   height = 120,
   columnWidth,
+  wide,
   describe,
 }: {
   bars: Bar[];
@@ -438,6 +449,8 @@ export function Bars({
   height?: number;
   /** A fixed width makes the columns scroll sideways, starting at the last one. */
   columnWidth?: number;
+  /** Thicker bars, for a chart that takes up most of a desktop window. */
+  wide?: boolean;
   describe: (bar: Bar) => string;
 }) {
   const styles = useStyles();
@@ -475,7 +488,7 @@ export function Bars({
               key={k}
               style={{
                 flex: 1,
-                maxWidth: bar.values.length > 1 ? 11 : 30,
+                maxWidth: wide ? 20 : bar.values.length > 1 ? 11 : 30,
                 height: ready || reduced ? Math.max(4, (Math.abs(v) / peak) * height) : 4,
                 borderRadius: bar.values.length > 1 ? 4 : 7,
                 backgroundColor: colors[k],

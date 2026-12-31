@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { DesktopScreen } from '@/components/desktop';
 import { HouseholdSettings } from '@/components/household-settings';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
@@ -11,10 +12,15 @@ import { Avatar, Card, IconBadge, Link, Message, PrimaryButton, Row, SectionLabe
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { useAuth } from '@/lib/auth';
+import { useDesktop } from '@/lib/desktop';
 import { timeAgo } from '@/lib/format';
 import { makeStyles, useTheme } from '@/lib/theme';
 
 export default function Settings() {
+  return useDesktop() ? <DesktopScreen page="settings" /> : <MobileSettings />;
+}
+
+function MobileSettings() {
   const styles = useStyles();
   const { c } = useTheme();
   const { accounts, busy, connectBank, error, institutions, lastSynced, reconnect, refresh, removeInstitution, status, user } = useFinance();

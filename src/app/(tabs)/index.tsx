@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Legend, LineChart } from '@/components/charts';
+import { DesktopScreen } from '@/components/desktop';
 import { LinkPrompt } from '@/components/link-prompt';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
@@ -11,11 +12,16 @@ import { TransactionRow } from '@/components/transaction-row';
 import { Amount, Avatar, Card, Chevron, Divider, IconBadge, Row, SectionLabel, Trailing, Unfold } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import type { Account, IconName } from '@/data/types';
+import { accountGroups } from '@/data/groups';
+import { useDesktop } from '@/lib/desktop';
 import { addMonths, compactMoney, money, monthLong, monthShort, relativeDue, timeAgo } from '@/lib/format';
 import { makeStyles, useTheme } from '@/lib/theme';
 
 export default function Home() {
+  return useDesktop() ? <DesktopScreen page="home" /> : <MobileHome />;
+}
+
+function MobileHome() {
   const styles = useStyles();
   const { c } = useTheme();
   const router = useRouter();
@@ -57,13 +63,7 @@ export default function Home() {
   const budgetLeft = budgetTotal - budgets.reduce((t, b) => t + spentInMonth(b.category, 0), 0);
   const grew = netWorthMonthChange >= 0;
 
-  const accountRows: { label: string; icon: IconName; value: number; kind?: Account['kind'] }[] = [
-    { label: 'Card balance', icon: 'card-outline', value: -totals.credit || 0, kind: 'credit' },
-    { label: 'Checking', icon: 'wallet-outline', value: totals.checking, kind: 'checking' },
-    { label: 'Savings', icon: 'cash-outline', value: totals.savings, kind: 'savings' },
-    { label: 'Investments', icon: 'trending-up-outline', value: totals.investments, kind: 'investment' },
-    { label: 'Net cash', icon: 'swap-vertical-outline', value: totals.checking + totals.savings + totals.investments - totals.credit },
-  ];
+  const accountRows = accountGroups(accounts, totals);
   const toggle = (label: string) => setExpanded((open) => (open.includes(label) ? open.filter((l) => l !== label) : [...open, label]));
 
   return (
@@ -163,7 +163,7 @@ export default function Home() {
       </SectionLabel>
       <Card>
         {accountRows.map((a, i) => {
-          const members = a.kind ? accounts.filter((x) => x.kind === a.kind) : [];
+          const { members } = a;
           const expandable = members.length > 1;
           const open = expandable && expanded.includes(a.label);
           return (

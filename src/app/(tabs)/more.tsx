@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { Redirect, type Href, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { Screen } from '@/components/screen';
@@ -6,6 +6,7 @@ import { Avatar, Card, Chevron, Divider, IconBadge, Row } from '@/components/ui'
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import type { IconName } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { useTheme } from '@/lib/theme';
 
 const TOOLS: { title: string; subtitle: string; icon: IconName; href: Href }[] = [
@@ -16,6 +17,11 @@ const TOOLS: { title: string; subtitle: string; icon: IconName; href: Href }[] =
 ];
 
 export default function More() {
+  // The desktop rail lists everything this screen links to.
+  return useDesktop() ? <Redirect href="/" /> : <MobileMore />;
+}
+
+function MobileMore() {
   const router = useRouter();
   const { c } = useTheme();
   const { user } = useFinance();

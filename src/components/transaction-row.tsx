@@ -13,7 +13,7 @@ import { APPEAR, BLEND, CSS_EASE, DURATION, VANISH } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
 
 /** The merchant's logo when the bank provides one, otherwise the category icon. Recurring ones get a badge. */
-function TransactionIcon({ transaction: t, size = 44 }: { transaction: Transaction; size?: number }) {
+export function TransactionIcon({ transaction: t, size = 44, plain }: { transaction: Transaction; size?: number; /** Leaves out the badge, where it would cover a small icon. */ plain?: boolean }) {
   const styles = useStyles();
   const { c } = useTheme();
   const category = categories[t.splits.length ? 'other' : t.category];
@@ -24,7 +24,7 @@ function TransactionIcon({ transaction: t, size = 44 }: { transaction: Transacti
       ) : (
         <IconBadge name={t.splits.length ? 'git-branch-outline' : category.icon} tint={category.color} size={size} />
       )}
-      {t.recurring ? (
+      {t.recurring && !plain ? (
         <Animated.View entering={APPEAR} exiting={VANISH} style={[styles.badge, BLEND]}>
           <Icon name="sync" size={11} color={c.onAccent} />
         </Animated.View>
@@ -34,7 +34,7 @@ function TransactionIcon({ transaction: t, size = 44 }: { transaction: Transacti
 }
 
 /** What a transaction is filed under, and anything unusual about it: "Groceries, pending". */
-function describeTransaction(t: Transaction) {
+export function describeTransaction(t: Transaction) {
   return [t.splits.length ? 'Split' : categories[t.category].name, t.pending && 'pending', t.ignore === 'all' && 'ignored', t.ignore === 'budget' && 'not in budget']
     .filter(Boolean)
     .join(', ');

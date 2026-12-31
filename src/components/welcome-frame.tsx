@@ -12,6 +12,7 @@ import { Icon, Txt } from '@/components/text';
 import { Spacing } from '@/constants/theme';
 import { APPEAR, BLEND, REFLOW, VANISH } from '@/lib/motion';
 import { makeStyles, useTheme } from '@/lib/theme';
+import { named } from '@/lib/view-transition';
 
 /** From this width the introduction and the form sit side by side. */
 const WIDE = 900;
@@ -52,7 +53,7 @@ export function WelcomeFrame({ form, onBack, children }: { form: boolean; onBack
     return (
       <Animated.View style={[styles.sides, BLEND]}>
         <StatusBar style="light" />
-        <Animated.View style={[styles.side, { backgroundColor: field }, BLEND]}>
+        <Animated.View style={[styles.side, { backgroundColor: field }, named('field'), BLEND]}>
           <ScrollView contentContainerStyle={styles.sideContent}>
             <Txt style={[styles.wordmark, { color: onField }]}>Kay Money</Txt>
             <View style={styles.story}>

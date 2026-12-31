@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,15 +11,12 @@ import { TransactionRow } from '@/components/transaction-row';
 import { Card, SectionLabel } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, isSpending, partsOf, type IconName, type Split, type Transaction } from '@/data/types';
+import { describeSlice, SLICE_MONTHS, sliceMonths, sortSlice, SORTS, type Sort } from '@/data/slice';
 import { transactionsCsv } from '@/lib/csv';
-import { addMonths, compactMoney, isoDate, money, monthLong, monthShort } from '@/lib/format';
+import { useDesktop } from '@/lib/desktop';
+import { compactMoney, isoDate, money, monthLong, monthShort } from '@/lib/format';
 import { shareText } from '@/lib/share-file';
 import { makeStyles, useTheme } from '@/lib/theme';
-
-const MONTHS = 6;
-const SORTS = ['Newest', 'Oldest', 'Largest', 'Smallest'] as const;
-type Sort = (typeof SORTS)[number];
 
 /**
  * Month-by-month totals for one slice of your money, with the transactions behind them.
@@ -27,10 +24,16 @@ type Sort = (typeof SORTS)[number];
  */
 export default function CategoryScreen() {
   const { id, name, month } = useLocalSearchParams<{ id: string; name?: string; month?: string }>();
+  // On desktop it opens inside the spending screen.
+  return useDesktop() ? <Redirect href={{ pathname: '/spending', params: { in: id, name, month } }} /> : <MobileCategory />;
+}
+
+function MobileCategory() {
+  const { id, name, month } = useLocalSearchParams<{ id: string; name?: string; month?: string }>();
   const styles = useStyles();
   const { c } = useTheme();
   const { transactions } = useFinance();
-  const [selected, setSelected] = useState(() => Math.min(Math.max(Number(month ?? MONTHS - 1) || 0, 0), MONTHS - 1));
+  const [selected, setSelected] = useState(() => Math.min(Math.max(Number(month ?? SLICE_MONTHS - 1) || 0, 0), SLICE_MONTHS - 1));
   const [sort, setSort] = useState<Sort>('Newest');
   const [sorting, setSorting] = useState(false);
   const { picked, pick } = usePick((s: Sort) => {
@@ -38,26 +41,11 @@ export default function CategoryScreen() {
     setSorting(false);
   });
 
-  const view = describe(id, name);
-  const contribution = (t: Transaction) => partsOf(t).reduce((sum, p) => sum + (view.counts(p, t) ? p.amount : 0), 0);
-  const relevant = (t: Transaction) => partsOf(t).some((p) => view.counts(p, t)) || (t.ignore === 'all' && view.counts(t, t));
-
-  const now = new Date();
-  const months = Array.from({ length: MONTHS }, (_, i) => {
-    const start = addMonths(now, i - (MONTHS - 1));
-    const from = isoDate(start);
-    const to = isoDate(addMonths(start, 1));
-    const items = transactions.filter((t) => t.date >= from && t.date < to && relevant(t));
-    return { start, items, total: items.reduce((sum, t) => sum + contribution(t), 0) };
-  });
+  const view = describeSlice(id, name);
+  const months = sliceMonths(view, transactions);
   const current = months[selected];
-  const sorted = [...current.items].sort((a, b) => {
-    if (sort === 'Oldest') return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-    if (sort === 'Largest') return Math.abs(contribution(b)) - Math.abs(contribution(a));
-    if (sort === 'Smallest') return Math.abs(contribution(a)) - Math.abs(contribution(b));
-    return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
-  });
-  const monthsBack = MONTHS - 1 - selected;
+  const sorted = sortSlice(view, current.items, sort);
+  const monthsBack = SLICE_MONTHS - 1 - selected;
   const heading = monthsBack === 0 ? 'This month' : monthsBack === 1 ? 'Last month' : `${monthLong(current.start)} ${current.start.getFullYear()}`;
 
   return (
@@ -91,7 +79,7 @@ export default function CategoryScreen() {
         items={sorted}
         id={(t) => t.id}
         empty="Nothing here this month."
-        render={(t) => <TransactionRow transaction={t} dated subtitle={t.splits.length ? `Part of a split, ${money(Math.abs(contribution(t)), { cents: true })}` : undefined} />}
+        render={(t) => <TransactionRow transaction={t} dated subtitle={t.splits.length ? `Part of a split, ${money(Math.abs(view.part(t)), { cents: true })}` : undefined} />}
       />
 
       <Sheet visible={sorting} title="Sort by" onClose={() => setSorting(false)}>
@@ -99,17 +87,6 @@ export default function CategoryScreen() {
       </Sheet>
     </Screen>
   );
-}
-
-function describe(id: string, name?: string): { title: string; icon: IconName; counts: (part: Split, t: Transaction) => boolean } {
-  if (id === 'spending') {
-    return { title: 'Spending', icon: 'wallet-outline', counts: (p) => isSpending(p.category) && p.category !== 'bills' };
-  }
-  if (id === 'tag' && name) {
-    return { title: `#${name}`, icon: 'pricetag-outline', counts: (p, t) => isSpending(p.category) && t.tags.includes(name) };
-  }
-  const category = id in categories ? categories[id as keyof typeof categories] : categories.other;
-  return { title: category.name, icon: category.icon, counts: (p) => p.category === category.id };
 }
 
 const useStyles = makeStyles((c) =>

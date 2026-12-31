@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
 import { Sheet } from '@/components/sheet';
@@ -9,6 +10,7 @@ import { Chip, IconBadge, Link, PrimaryButton, Row } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { categories, categoryIds, IGNORE_LABELS, type CategoryId, type Ignore, type Rule } from '@/data/types';
+import { useDesktop } from '@/lib/desktop';
 import { success } from '@/lib/haptics';
 import { makeStyles } from '@/lib/theme';
 
@@ -22,6 +24,10 @@ function describe(rule: Rule) {
 }
 
 export default function Rules() {
+  return useDesktop() ? <DesktopScreen page="rules" /> : <MobileRules />;
+}
+
+function MobileRules() {
   const styles = useStyles();
   const { rules, deleteRule, transactions } = useFinance();
   // Deleting takes a second tap to confirm.

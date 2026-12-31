@@ -8,6 +8,7 @@ import { cubicBezier, Easing, FadeIn, FadeInUp, FadeOut, FadeOutUp, LinearTransi
  */
 export const DURATION = {
   tab: 120,
+  page: 170,
   press: 130,
   small: 180,
   move: 220,
@@ -15,6 +16,7 @@ export const DURATION = {
   sheet: 320,
   number: 420,
   draw: 700,
+  scheme: 560,
 } as const;
 
 /**

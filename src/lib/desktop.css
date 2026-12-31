@@ -1,0 +1,193 @@
+/*
+ * What React Native styles can't express, for the desktop web layout only: view transitions, sliders,
+ * menus, focus rings and scrollbars. Phones ignore this file. The timings repeat DURATION in motion.ts,
+ * and the --km colors are set from the color scheme by the desktop shell.
+ */
+
+.km-rail {
+  view-transition-name: rail;
+}
+.km-sheet {
+  view-transition-name: sheet;
+}
+
+.km-desktop * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--km-track) transparent;
+}
+.km-rail,
+.km-rail * {
+  scrollbar-width: none;
+}
+.km-desktop :focus-visible,
+.km-rail :focus-visible {
+  outline: 2px solid var(--km-accent) !important;
+  outline-offset: 2px;
+}
+.km-rail :focus-visible {
+  outline-color: var(--km-on-rail) !important;
+}
+/* These draw their own focus: a field's border and a slider's thumb. */
+.km-desktop input:focus-visible,
+.km-desktop textarea:focus-visible,
+.km-desktop select:focus-visible {
+  outline: none !important;
+}
+
+.km-select {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 34px 0 14px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.km-select option {
+  color: #1c1836;
+  background: #fff;
+}
+
+.km-slider {
+  appearance: none;
+  background: none;
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  cursor: pointer;
+}
+.km-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--km-accent);
+  border: 4px solid var(--km-card);
+  box-shadow: 0 0 0 1.5px var(--km-accent);
+  transition: transform 0.13s ease-out;
+}
+.km-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--km-accent);
+  border: 4px solid var(--km-card);
+  box-shadow: 0 0 0 1.5px var(--km-accent);
+}
+.km-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.km-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--km-accent);
+}
+.km-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--km-accent);
+}
+
+/* The new screen fades in over the old one, which stays solid so the color behind never shows through. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 0.2s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-group(carry-0),
+::view-transition-group(carry-1) {
+  animation-duration: 0.32s;
+  z-index: 3;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-new(rail),
+::view-transition-old(sheet) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(rail) {
+  display: none;
+}
+::view-transition-new(sheet) {
+  animation: km-in 0.17s ease-out both;
+  mix-blend-mode: normal;
+}
+/* Picking a row leaves the list as it is; only what was picked moves. */
+html[data-transition='pick']::view-transition-old(sheet) {
+  display: none;
+}
+html[data-transition='pick']::view-transition-new(sheet) {
+  animation: none;
+}
+
+/* New colors open in a circle from the click. Colors that usually blend must not, or the circle would show them halfway. */
+html[data-transition='scheme'] * {
+  transition: none !important;
+}
+html[data-transition='scheme'] .km-rail,
+html[data-transition='scheme'] .km-sheet {
+  view-transition-name: none;
+}
+html[data-transition='scheme']::view-transition-new(root) {
+  animation: km-open 0.56s cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+/* Signing in: the colored half of the welcome screen draws in to become the rail. Signing out reverses it. */
+html[data-transition='enter'] .km-rail,
+html[data-transition='leave'] .km-rail {
+  view-transition-name: field;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-group(field) {
+  animation-duration: 0.56s;
+  z-index: 2;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-image-pair(field) {
+  overflow: clip;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-old(field),
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-new(field) {
+  width: auto;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-old(field) {
+  animation: none;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-new(field) {
+  animation: km-in 0.3s ease-out 0.12s both;
+}
+html[data-transition='enter']::view-transition-new(sheet) {
+  animation: km-in 0.3s ease-out 0.16s both;
+}
+html[data-transition='leave']::view-transition-old(sheet) {
+  animation: km-out 0.2s ease-out both;
+}
+html:is([data-transition='enter'], [data-transition='leave'])::view-transition-new(root) {
+  animation: km-in 0.16s ease-out 0.3s both;
+}
+
+@keyframes km-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes km-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes km-open {
+  from {
+    clip-path: circle(0 at var(--from-x, 50%) var(--from-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--from-x, 50%) var(--from-y, 50%));
+  }
+}
