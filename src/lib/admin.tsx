@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/lib/auth';
 import { sendLog } from '@/lib/log';
@@ -16,6 +16,10 @@ const AdminContext = createContext<boolean | null>(null);
 export function AdminProvider({ children }: { children: ReactNode }) {
   const { enabled, session } = useAuth();
   const userId = session?.user.id ?? null;
+  const token = useRef('');
+  useEffect(() => {
+    token.current = session?.access_token ?? '';
+  }, [session]);
   // Tagged with whose answer it is, so it never carries over to the next person who signs in.
   const [answer, setAnswer] = useState<{ userId: string; admin: boolean } | null>(null);
 
@@ -40,6 +44,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       clearTimeout(timer);
     };
+  }, [userId]);
+
+  // Says when each person was last here, for the admin panel's list of users.
+  useEffect(() => {
+    if (userId) sendLog({ level: 'info', source: 'app', event: 'app.opened', message: 'Opened the app' }, token.current);
   }, [userId]);
 
   // Without a backend the panel shows sample lines.
