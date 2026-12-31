@@ -54,18 +54,19 @@ export function endpoint(run: (ctx: Context) => Promise<unknown>) {
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       res.status(200).json((await run({ user: data.user, db, body })) ?? { ok: true });
     } catch (e) {
-      if (e instanceof HttpError) return res.status(e.status).json({ error: e.message });
+      // A server fault is ours to read in the logs. The user only hears that it did not work.
+      if (e instanceof HttpError && e.status < 500) return res.status(e.status).json({ error: e.message });
       // Log Plaid's error body or the message only: the full error object carries the request headers, which hold the Plaid secret.
       console.error((e as { response?: { data?: unknown } })?.response?.data ?? (e instanceof Error ? e.message : e));
-      res.status(500).json({ error: plaidMessage(e) ?? 'Something went wrong. Try again.' });
+      res.status(e instanceof HttpError ? e.status : 500).json({ error: plaidMessage(e) ?? 'Something went wrong. Try again in a few minutes.' });
     }
   };
 }
 
-/** Plaid errors arrive as axios errors carrying a readable message. */
+/** Plaid errors arrive as axios errors. Only `display_message` is written for users; `error_message` is for developers. */
 function plaidMessage(e: unknown) {
-  const data = (e as { response?: { data?: { error_message?: string; display_message?: string | null } } })?.response?.data;
-  return data?.display_message ?? data?.error_message;
+  const data = (e as { response?: { data?: { display_message?: string | null } } })?.response?.data;
+  return data?.display_message;
 }
 
 export function check<T>(result: { data: T; error: { message: string } | null }) {

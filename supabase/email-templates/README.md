@@ -22,3 +22,5 @@ Supabase's built-in email sender is rate limited to a few emails an hour, so use
    - Sender name: `Kay Money`
 3. Save, then raise the email rate limit under Authentication > Rate Limits if needed.
 4. Test with "Forgot password?" in the app.
+
+If "Forgot password?" fails after a long wait, Supabase is timing out while it talks to the SMTP server. Check the host and port above first, then Logs > Auth in Supabase for the exact cause. The app only says it could not send the email.

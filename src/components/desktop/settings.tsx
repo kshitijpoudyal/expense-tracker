@@ -12,6 +12,7 @@ import { SCHEMES, type Mode, type Palette, type SchemeId } from '@/constants/the
 import { useFinance } from '@/data/finance';
 import { VISIBILITY_LABELS, type Visibility } from '@/data/types';
 import { useAuth } from '@/lib/auth';
+import { friendlyError } from '@/lib/errors';
 import { timeAgo } from '@/lib/format';
 import { success } from '@/lib/haptics';
 import { APPEAR, BLEND, REFLOW, ROW_IN, VANISH } from '@/lib/motion';
@@ -259,7 +260,7 @@ function HouseholdCard() {
       setCode(await createInvite());
       setCopied(false);
     } catch (e) {
-      setFailed(e instanceof Error ? e.message : 'Could not create an invite.');
+      setFailed(friendlyError(e, 'We could not create an invite. Try again in a few minutes.'));
     }
   };
   const copy = async () => {

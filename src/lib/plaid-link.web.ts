@@ -1,3 +1,5 @@
+import { UserError } from '@/lib/errors';
+
 import type { LinkResult } from './plaid-link';
 
 type PlaidWeb = {
@@ -17,7 +19,7 @@ function loadPlaid() {
     script.onload = () => resolve((window as unknown as { Plaid: PlaidWeb }).Plaid);
     script.onerror = () => {
       loading = null;
-      reject(new Error('Could not load Plaid. Check your connection and try again.'));
+      reject(new UserError('Could not load Plaid. Check your connection and try again.'));
     };
     document.head.appendChild(script);
   });
@@ -36,7 +38,7 @@ export async function openPlaidLink(token: string): Promise<LinkResult | null> {
             publicToken,
             institution: metadata.institution ? { id: metadata.institution.institution_id, name: metadata.institution.name } : null,
           }),
-        onExit: (error) => (error ? reject(new Error(error.display_message ?? error.error_message ?? 'Linking failed.')) : resolve(null)),
+        onExit: (error) => (error ? reject(error.display_message ? new UserError(error.display_message) : new Error(error.error_message)) : resolve(null)),
       })
       .open();
   });

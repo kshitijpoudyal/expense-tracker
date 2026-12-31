@@ -1,3 +1,4 @@
+import { UserError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 // The server functions are deployed with the website. The browser reaches them on its own origin;
@@ -13,6 +14,10 @@ export async function api<T>(path: string, body: Record<string, unknown> = {}): 
     body: JSON.stringify(body),
   });
   const json = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(json?.error ?? `Request failed (${response.status}).`);
+  if (!response.ok) {
+    // Our server words its errors for people. Without one, the reply came from something in between, such as a timeout.
+    const cause = new Error(`${path} failed (${response.status})`);
+    throw typeof json?.error === 'string' ? new UserError(json.error, { cause }) : cause;
+  }
   return json as T;
 }

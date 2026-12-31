@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
+import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 type Auth = {
@@ -45,11 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     signIn: async (email, password) => {
       const { error } = await supabase!.auth.signInWithPassword({ email, password });
-      return error?.message ?? null;
+      return error && friendlyError(error, 'We could not sign you in. Try again in a few minutes.');
     },
     signUp: async (name, email, password) => {
       const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { full_name: name } } });
-      return { error: error?.message ?? null, needsConfirmation: !error && !data.session };
+      return { error: error && friendlyError(error, 'We could not create your account. Try again in a few minutes.'), needsConfirmation: !error && !data.session };
     },
     signOut: async () => {
       await supabase!.auth.signOut();
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     recovering,
     sendPasswordReset: async (email) => {
       const { error } = await supabase!.auth.resetPasswordForEmail(email);
-      return error?.message ?? null;
+      return error && friendlyError(error, 'We could not send the email. Try again in a few minutes.');
     },
     resetPassword: async (email, code, password) => {
       // Verifying the code signs the user in. Hold them on the reset screen until the new password is saved.
@@ -67,11 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase!.auth.verifyOtp({ email, token: code, type: 'recovery' });
         if (error) {
           setRecovering(false);
-          return error.message;
+          return friendlyError(error, 'We could not check that code. Try again in a few minutes.');
         }
       }
       const { error } = await supabase!.auth.updateUser({ password });
-      if (error) return error.message;
+      if (error) return friendlyError(error, 'We could not save your new password. Try again in a few minutes.');
       setRecovering(false);
       return null;
     },
