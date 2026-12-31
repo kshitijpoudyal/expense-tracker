@@ -1,18 +1,21 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Bars } from '@/components/charts';
+import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
-import { OptionList, Sheet } from '@/components/sheet';
+import { OptionList, Sheet, usePick } from '@/components/sheet';
+import { Roll, SwapText } from '@/components/text';
 import { TransactionRow } from '@/components/transaction-row';
-import { Card, Divider, EmptyRow } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Card, SectionLabel } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { categories, isSpending, partsOf, type IconName, type Split, type Transaction } from '@/data/types';
 import { transactionsCsv } from '@/lib/csv';
-import { addMonths, isoDate, money, monthLong, monthShort } from '@/lib/format';
+import { addMonths, compactMoney, isoDate, money, monthLong, monthShort } from '@/lib/format';
 import { shareText } from '@/lib/share-file';
+import { makeStyles, useTheme } from '@/lib/theme';
 
 const MONTHS = 6;
 const SORTS = ['Newest', 'Oldest', 'Largest', 'Smallest'] as const;
@@ -24,10 +27,16 @@ type Sort = (typeof SORTS)[number];
  */
 export default function CategoryScreen() {
   const { id, name, month } = useLocalSearchParams<{ id: string; name?: string; month?: string }>();
+  const styles = useStyles();
+  const { c } = useTheme();
   const { transactions } = useFinance();
   const [selected, setSelected] = useState(() => Math.min(Math.max(Number(month ?? MONTHS - 1) || 0, 0), MONTHS - 1));
   const [sort, setSort] = useState<Sort>('Newest');
   const [sorting, setSorting] = useState(false);
+  const { picked, pick } = usePick((s: Sort) => {
+    setSort(s);
+    setSorting(false);
+  });
 
   const view = describe(id, name);
   const contribution = (t: Transaction) => partsOf(t).reduce((sum, p) => sum + (view.counts(p, t) ? p.amount : 0), 0);
@@ -41,7 +50,6 @@ export default function CategoryScreen() {
     const items = transactions.filter((t) => t.date >= from && t.date < to && relevant(t));
     return { start, items, total: items.reduce((sum, t) => sum + contribution(t), 0) };
   });
-  const peak = Math.max(1, ...months.map((m) => Math.abs(m.total)));
   const current = months[selected];
   const sorted = [...current.items].sort((a, b) => {
     if (sort === 'Oldest') return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
@@ -50,69 +58,44 @@ export default function CategoryScreen() {
     return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
   });
   const monthsBack = MONTHS - 1 - selected;
-  const heading = monthsBack === 0 ? 'This Month' : monthsBack === 1 ? 'Last Month' : `${monthLong(current.start)} ${current.start.getFullYear()}`;
+  const heading = monthsBack === 0 ? 'This month' : monthsBack === 1 ? 'Last month' : `${monthLong(current.start)} ${current.start.getFullYear()}`;
 
   return (
     <Screen
       title={view.title}
-      variant="plain"
       back
-      rightIcon="download-outline"
-      onRight={() => shareText(`${view.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${isoDate(current.start).slice(0, 7)}.csv`, transactionsCsv(sorted))}>
-      <View style={styles.titleRow}>
-        <Ionicons name={view.icon} size={22} color={Colors.ink} />
-        <Text style={styles.heading}>{heading}</Text>
-      </View>
-      <View style={styles.chart}>
-        {months.map((m, i) => {
-          const active = i === selected;
-          return (
-            <Pressable key={i} onPress={() => setSelected(i)} style={styles.column}>
-              <Text style={styles.barValue} numberOfLines={1}>
-                {money(m.total, { cents: false })}
-              </Text>
-              <View style={[styles.bar, { height: Math.max(3, (Math.abs(m.total) / peak) * 120) }, !active && styles.barIdle]} />
-              <View style={[styles.label, active && styles.labelActive]}>
-                <Text style={[styles.labelText, active && styles.labelTextActive]}>
-                  {monthShort(m.start)} {String(m.start.getFullYear()).slice(2)}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.listHeader}>
-        <Text style={styles.listTitle}>TRANSACTIONS</Text>
-        <Pressable onPress={() => setSorting(true)} style={styles.sort}>
-          <Text style={styles.sortText}>{sort}</Text>
-          <Ionicons name="chevron-down" size={16} color={Colors.ink} />
-        </Pressable>
-      </View>
-      <Card>
-        {sorted.length === 0 ? <EmptyRow>Nothing here this month.</EmptyRow> : null}
-        {sorted.map((t, i) => (
-          <View key={t.id}>
-            {i > 0 ? <Divider /> : null}
-            <TransactionRow transaction={t} subtitle={t.splits.length ? `Part of a split · ${money(Math.abs(contribution(t)), { cents: true })}` : undefined} />
-          </View>
-        ))}
-        <Divider />
-        <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total of Transactions</Text>
-          <Text style={styles.totalValue}>{money(current.total, { cents: true })}</Text>
+      action={{
+        icon: 'download-outline',
+        label: 'Export these transactions',
+        disabled: sorted.length === 0,
+        onPress: () => shareText(`${view.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${isoDate(current.start).slice(0, 7)}.csv`, transactionsCsv(sorted)),
+      }}>
+      <Card style={styles.chart}>
+        <SwapText style={styles.caption}>{heading}</SwapText>
+        <Roll style={styles.hero}>{money(current.total, { cents: true })}</Roll>
+        <View style={{ marginTop: Spacing.lg, marginHorizontal: -Spacing.sm }}>
+          <Bars
+            bars={months.map((m) => ({ label: monthShort(m.start), values: [m.total], caption: compactMoney(m.total) }))}
+            colors={[c.accent]}
+            selected={selected}
+            onSelect={setSelected}
+            describe={(b) => `${b.label}: ${money(b.values[0], { cents: false })}`}
+          />
         </View>
       </Card>
 
+      <SectionLabel action={sort} onAction={() => setSorting(true)}>
+        Transactions
+      </SectionLabel>
+      <RowList
+        items={sorted}
+        id={(t) => t.id}
+        empty="Nothing here this month."
+        render={(t) => <TransactionRow transaction={t} dated subtitle={t.splits.length ? `Part of a split, ${money(Math.abs(contribution(t)), { cents: true })}` : undefined} />}
+      />
+
       <Sheet visible={sorting} title="Sort by" onClose={() => setSorting(false)}>
-        <OptionList
-          options={SORTS.map((s) => ({ value: s, label: s }))}
-          value={sort}
-          onChange={(s) => {
-            setSort(s);
-            setSorting(false);
-          }}
-        />
+        <OptionList options={SORTS.map((s) => ({ value: s, label: s }))} value={picked ?? sort} onChange={pick} />
       </Sheet>
     </Screen>
   );
@@ -129,30 +112,10 @@ function describe(id: string, name?: string): { title: string; icon: IconName; c
   return { title: category.name, icon: category.icon, counts: (p) => p.category === category.id };
 }
 
-const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.xl + 4, marginTop: Spacing.lg },
-  heading: { fontSize: 24, fontWeight: '600', color: Colors.ink },
-  chart: { flexDirection: 'row', alignItems: 'flex-end', marginHorizontal: Spacing.md, marginTop: Spacing.xl, height: 200 },
-  column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  barValue: { fontSize: 12, color: Colors.text, marginBottom: 4, fontVariant: ['tabular-nums'] },
-  bar: { width: '64%', borderRadius: 6, backgroundColor: Colors.blue },
-  barIdle: { opacity: 0.55 },
-  label: { marginTop: Spacing.sm, paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.pill },
-  labelActive: { backgroundColor: Colors.ink },
-  labelText: { fontSize: 12, color: Colors.textSecondary },
-  labelTextActive: { color: Colors.white, fontWeight: '600' },
-  listHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginHorizontal: Spacing.xl + 4,
-    marginTop: Spacing.xxl,
-    marginBottom: Spacing.md,
-  },
-  listTitle: { fontSize: 12, letterSpacing: 1.2, color: Colors.text, fontWeight: '500' },
-  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.chip, borderRadius: Radius.pill, paddingHorizontal: Spacing.lg, paddingVertical: 8 },
-  sortText: { fontSize: 14, color: Colors.ink, fontWeight: '500' },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.lg },
-  totalLabel: { fontSize: 15, color: Colors.textSecondary },
-  totalValue: { fontSize: 18, fontWeight: '600', color: Colors.ink, fontVariant: ['tabular-nums'] },
-});
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    chart: { paddingHorizontal: Spacing.xl, paddingVertical: 18 },
+    caption: { fontSize: 14.5, color: c.textSecondary },
+    hero: { fontSize: 36, lineHeight: 44, fontWeight: '700', letterSpacing: -1.2 },
+  }),
+);

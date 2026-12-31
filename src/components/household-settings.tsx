@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 
+import { RowList } from '@/components/list';
 import { Sheet } from '@/components/sheet';
-import { Avatar, Card, Divider, IconBadge, PrimaryButton, Row, SectionLabel } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Field, Swap, SwapText, Txt } from '@/components/text';
+import { Avatar, Card, Chevron, Chip, Divider, IconBadge, Link, Message, PrimaryButton, Row, SectionLabel } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
 import { VISIBILITY_LABELS, type Visibility } from '@/data/types';
+import { makeStyles, useTheme } from '@/lib/theme';
 
 const VISIBILITY_HELP: Record<Visibility, string> = {
   shared: 'Your partner sees the balance and every transaction.',
@@ -15,6 +18,8 @@ const VISIBILITY_HELP: Record<Visibility, string> = {
 
 /** Household: invite your partner or join theirs, and decide whose each of your accounts is and who sees it. */
 export function HouseholdSettings() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const { household, createInvite, acceptInvite, leaveHousehold, updateAccount, busy } = useFinance();
   const [code, setCode] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState('');
@@ -39,110 +44,97 @@ export function HouseholdSettings() {
     <>
       <SectionLabel>Household</SectionLabel>
       <Card>
-        {partner ? (
-          <>
-            <Row left={<Avatar label={partner.name} color={partner.color} size={40} />} title={`Sharing with ${partner.name}`} subtitle="Switch between Me, them and Together at the top of each screen" />
-            <Divider />
-            <Row
-              title={confirmLeave ? 'Tap again to stop sharing' : 'Stop sharing'}
-              subtitle="Your data stays yours. You just stop seeing each other's."
-              onPress={() => {
-                if (!confirmLeave) return setConfirmLeave(true);
-                setConfirmLeave(false);
-                leaveHousehold();
-              }}
-            />
-          </>
-        ) : (
-          <View style={styles.pad}>
-            <Text style={styles.body}>Track your money together. Your partner signs up with their own email, links their own banks, and enters your code.</Text>
-            <PrimaryButton label={code ? `Code: ${code} · Share again` : 'Invite your partner'} onPress={invite} disabled={busy} style={{ marginTop: Spacing.md }} />
-            {inviteError ? <Text style={styles.error}>{inviteError}</Text> : null}
-            <Text style={[styles.body, { marginTop: Spacing.lg }]}>Got a code from your partner?</Text>
-            <View style={styles.joinRow}>
-              <TextInput
-                value={joinCode}
-                onChangeText={setJoinCode}
-                placeholder="ABCD1234"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                placeholderTextColor={Colors.textMuted}
-                style={[styles.input, { flex: 1 }]}
+        <Swap id={partner ? 'sharing' : 'alone'}>
+          {partner ? (
+            <>
+              <Row left={<Avatar label={partner.name} color={partner.color} />} title={`Sharing with ${partner.name}`} subtitle="Switch between Me, them and Together at the top of each screen" subtitleLines={2} />
+              <Divider />
+              <Row
+                left={<IconBadge name="exit-outline" color={c.warning} />}
+                title={confirmLeave ? 'Tap again to stop sharing' : 'Stop sharing'}
+                subtitle="Your data stays yours. You just stop seeing each other's."
+                subtitleLines={2}
+                onPress={() => {
+                  if (!confirmLeave) return setConfirmLeave(true);
+                  setConfirmLeave(false);
+                  leaveHousehold();
+                }}
               />
-              <Pressable disabled={busy || joinCode.trim().length < 6} onPress={() => acceptInvite(joinCode)} style={styles.join}>
-                <Text style={styles.joinText}>Join</Text>
-              </Pressable>
+            </>
+          ) : (
+            <View style={styles.pad}>
+              <Txt style={styles.body}>Track your money together. Your partner signs up with their own email, links their own banks, and enters your code.</Txt>
+              <PrimaryButton label={code ? `Code ${code}. Share again` : 'Invite your partner'} onPress={invite} disabled={busy} style={{ marginTop: Spacing.lg }} />
+              <Message style={{ marginTop: Spacing.sm }}>{inviteError}</Message>
+              <Txt style={[styles.body, { marginTop: Spacing.xl, marginBottom: Spacing.sm }]}>Got a code from your partner?</Txt>
+              <View style={styles.join}>
+                <View style={{ flex: 1 }}>
+                  <Field value={joinCode} onChangeText={setJoinCode} placeholder="ABCD1234" accessibilityLabel="Invite code" autoCapitalize="characters" autoCorrect={false} style={{ letterSpacing: 2 }} />
+                </View>
+                <PrimaryButton label="Join" disabled={busy || joinCode.trim().length < 6} onPress={() => acceptInvite(joinCode)} />
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </Swap>
       </Card>
 
       {partner && household.duplicates.length ? (
         <>
           <SectionLabel>Linked by both of you</SectionLabel>
-          <Card>
-            {household.duplicates.map((d, i) => (
-              <View key={d.mine}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  left={<IconBadge name="copy-outline" color={Colors.warning} />}
-                  title={d.name}
-                  subtitle={`${partner.name} linked this account too. Count it once?`}
-                  right={
-                    <Pressable hitSlop={8} onPress={() => updateAccount(d.mine, { duplicate_of: d.theirs })}>
-                      <Text style={styles.action}>Count once</Text>
-                    </Pressable>
-                  }
-                />
-              </View>
-            ))}
-          </Card>
+          <RowList
+            items={household.duplicates}
+            id={(d) => d.mine}
+            render={(d) => (
+              <Row
+                left={<IconBadge name="copy-outline" color={c.warning} />}
+                title={d.name}
+                subtitle={`${partner.name} linked this account too. Count it once?`}
+                subtitleLines={2}
+                right={<Link label="Count once" onPress={() => updateAccount(d.mine, { duplicate_of: d.theirs })} />}
+              />
+            )}
+          />
         </>
       ) : null}
 
       {partner && household.myAccounts.length ? (
         <>
           <SectionLabel>Your accounts</SectionLabel>
-          <Card>
-            {household.myAccounts.map((a, i) => (
-              <View key={a.id}>
-                {i > 0 ? <Divider /> : null}
-                <Row
-                  title={`${a.name}${a.mask ? ` ··${a.mask}` : ''}`}
-                  subtitle={a.duplicateOf ? `Counted once, as ${partner.name}'s copy` : `${a.joint ? 'Joint' : 'Yours'} · ${VISIBILITY_LABELS[a.visibility]}`}
-                  onPress={() => setEditing(a.id)}
-                />
-              </View>
-            ))}
-          </Card>
+          <RowList
+            items={household.myAccounts}
+            id={(a) => a.id}
+            render={(a) => (
+              <Row
+                left={<IconBadge name={a.joint ? 'people-outline' : 'person-outline'} />}
+                title={`${a.name}${a.mask ? ` ${a.mask}` : ''}`}
+                subtitle={a.duplicateOf ? `Counted once, as ${partner.name}'s copy` : `${a.joint ? 'Joint' : 'Yours'}, ${VISIBILITY_LABELS[a.visibility].toLowerCase()}`}
+                right={<Chevron />}
+                onPress={() => setEditing(a.id)}
+              />
+            )}
+          />
         </>
       ) : null}
 
       <Sheet visible={!!account} title={account ? account.name : ''} onClose={() => setEditing(null)}>
         {account ? (
           <>
-            <Text style={styles.fieldLabel}>Whose account</Text>
+            <Txt style={styles.label}>Whose account</Txt>
             <View style={styles.wrap}>
               {[false, true].map((joint) => (
-                <Pressable key={String(joint)} onPress={() => updateAccount(account.id, { joint })} style={[styles.chip, account.joint === joint && styles.chipActive]}>
-                  <Text style={[styles.chipText, account.joint === joint && styles.chipTextActive]}>{joint ? 'Joint' : 'Mine'}</Text>
-                </Pressable>
+                <Chip key={String(joint)} label={joint ? 'Joint' : 'Mine'} active={account.joint === joint} onPress={() => updateAccount(account.id, { joint })} />
               ))}
             </View>
-            <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>What {partner?.name ?? 'your partner'} sees</Text>
+            <Txt style={[styles.label, { marginTop: Spacing.lg }]}>What {partner?.name ?? 'your partner'} sees</Txt>
             <View style={styles.wrap}>
               {(Object.keys(VISIBILITY_LABELS) as Visibility[]).map((v) => (
-                <Pressable key={v} onPress={() => updateAccount(account.id, { visibility: v })} style={[styles.chip, account.visibility === v && styles.chipActive]}>
-                  <Text style={[styles.chipText, account.visibility === v && styles.chipTextActive]}>{VISIBILITY_LABELS[v]}</Text>
-                </Pressable>
+                <Chip key={v} label={VISIBILITY_LABELS[v]} active={account.visibility === v} onPress={() => updateAccount(account.id, { visibility: v })} />
               ))}
             </View>
-            <Text style={styles.hint}>{VISIBILITY_HELP[account.visibility]}</Text>
-            {account.duplicateOf ? (
-              <Pressable onPress={() => updateAccount(account.id, { duplicate_of: null })} style={{ marginTop: Spacing.lg }}>
-                <Text style={styles.action}>Count my copy separately again</Text>
-              </Pressable>
-            ) : null}
+            <SwapText containerStyle={{ marginTop: Spacing.sm }} style={styles.body}>
+              {VISIBILITY_HELP[account.visibility]}
+            </SwapText>
+            {account.duplicateOf ? <Link label="Count my copy separately again" onPress={() => updateAccount(account.id, { duplicate_of: null })} style={{ marginTop: Spacing.lg }} /> : null}
           </>
         ) : null}
       </Sheet>
@@ -150,30 +142,12 @@ export function HouseholdSettings() {
   );
 }
 
-const styles = StyleSheet.create({
-  pad: { padding: Spacing.lg },
-  body: { fontSize: 14, lineHeight: 20, color: Colors.textSecondary },
-  error: { fontSize: 14, color: Colors.accent, marginTop: Spacing.sm },
-  joinRow: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm, alignItems: 'center' },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    fontSize: 16,
-    color: Colors.text,
-    backgroundColor: Colors.background,
-    letterSpacing: 2,
-  },
-  join: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderRadius: Radius.sm, backgroundColor: Colors.ink },
-  joinText: { color: Colors.white, fontWeight: '600', fontSize: 15 },
-  action: { fontSize: 14, fontWeight: '600', color: Colors.ink, textDecorationLine: 'underline' },
-  fieldLabel: { fontSize: 14, color: Colors.textSecondary, marginBottom: Spacing.sm },
-  hint: { fontSize: 13, color: Colors.textMuted, marginTop: Spacing.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: 7, borderRadius: Radius.pill, backgroundColor: Colors.chip },
-  chipActive: { backgroundColor: Colors.ink },
-  chipText: { fontSize: 13, color: Colors.text },
-  chipTextActive: { color: Colors.white },
-});
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    pad: { padding: Spacing.xl },
+    body: { fontSize: 14.5, lineHeight: 21, color: c.textSecondary },
+    join: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
+    label: { fontSize: 14.5, color: c.textSecondary, marginBottom: Spacing.sm },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  }),
+);

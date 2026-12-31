@@ -1,128 +1,124 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useIsFocused, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScopeSwitch } from '@/components/scope-switch';
-import { Colors, Spacing } from '@/constants/theme';
+import { Skeleton } from '@/components/skeleton';
+import { Tap } from '@/components/tap';
+import { Icon, SwapText } from '@/components/text';
+import { Segmented } from '@/components/ui';
+import { Spacing, TAB_BAR } from '@/constants/theme';
+import { useFinance } from '@/data/finance';
 import type { IconName } from '@/data/types';
+import { APPEAR, BLEND, VANISH } from '@/lib/motion';
+import { makeStyles } from '@/lib/theme';
 
-type Props<T extends string> = {
+export type ScreenAction = { icon: IconName; label: string; onPress: () => void; disabled?: boolean; spinning?: boolean };
+
+type HeaderProps<T extends string> = {
   title: string;
-  /** `gradient` is used for the main tabs, `plain` for pushed detail screens. */
-  variant?: 'gradient' | 'plain';
+  /** A screen opened from another one. It gets a back arrow, and no scope switch unless `scoped` is set. */
   back?: boolean;
-  rightIcon?: IconName;
-  onRight?: () => void;
+  action?: ScreenAction;
   tabs?: readonly T[];
   activeTab?: T;
   onTab?: (tab: T) => void;
   /** Shows the Me / Partner / Together switch. On by default for the main tabs. */
   scoped?: boolean;
-  /** Extra content rendered on the gradient, below the title and tabs. */
-  header?: ReactNode;
-  /** How far the gradient extends behind the first card. */
-  overlap?: number;
-  children: ReactNode;
 };
 
-export function Screen<T extends string>({
-  title,
-  variant = 'gradient',
-  back,
-  rightIcon,
-  onRight,
-  tabs,
-  activeTab,
-  onTab,
-  scoped,
-  header,
-  overlap = 110,
-  children,
-}: Props<T>) {
+/** How much room a screen leaves at the bottom, so its last row clears the floating tab bar. */
+export function useBottomSpace(back?: boolean) {
+  const insets = useSafeAreaInsets();
+  return back ? insets.bottom + Spacing.xxl : tabBarBottom(insets.bottom) + TAB_BAR.height + Spacing.xl;
+}
+
+export const tabBarBottom = (inset: number) => Math.max(inset - 8, TAB_BAR.inset);
+
+export function ScreenHeader<T extends string>({ title, back, action, tabs, activeTab, onTab, scoped }: HeaderProps<T>) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const focused = useIsFocused();
-  const onGradient = variant === 'gradient';
-  const fg = onGradient ? Colors.white : Colors.ink;
-
-  const top = (
+  return (
     <View style={{ paddingTop: insets.top + Spacing.sm }}>
       <View style={styles.titleRow}>
-        <Pressable
-          hitSlop={12}
-          style={styles.iconButton}
-          accessibilityRole="button"
-          accessibilityLabel={back ? 'Back' : 'Settings'}
-          onPress={() => (back ? router.back() : router.push('/settings'))}>
-          <Ionicons name={back ? 'arrow-back' : 'settings-outline'} size={24} color={fg} />
-        </Pressable>
-        <Text style={[styles.title, { color: fg }]}>{title}</Text>
-        <Pressable hitSlop={12} style={styles.iconButton} onPress={onRight} disabled={!rightIcon}>
-          {rightIcon ? <Ionicons name={rightIcon} size={26} color={fg} /> : null}
-        </Pressable>
+        {back ? (
+          <Tap style={styles.iconButton} accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+            <Icon name="arrow-back" size={24} />
+          </Tap>
+        ) : null}
+        <SwapText containerStyle={styles.titleBox} accessibilityRole="header" numberOfLines={1} style={back ? styles.titleSmall : styles.title}>
+          {title}
+        </SwapText>
+        {action ? (
+          <Tap style={styles.iconButton} accessibilityLabel={action.label} onPress={action.onPress} disabled={action.disabled}>
+            <Spin on={Boolean(action.spinning)}>
+              <Icon name={action.icon} size={24} />
+            </Spin>
+          </Tap>
+        ) : null}
       </View>
-      {tabs ? (
+      {tabs && activeTab && onTab ? (
         <View style={styles.tabs}>
-          {tabs.map((tab) => {
-            const active = tab === activeTab;
-            return (
-              <Pressable key={tab} style={[styles.tab, active && { borderBottomColor: fg }]} onPress={() => onTab?.(tab)}>
-                <Text style={[styles.tabText, { color: fg, opacity: active ? 1 : 0.85 }]}>{tab}</Text>
-              </Pressable>
-            );
-          })}
+          <Segmented options={tabs} value={activeTab} onChange={onTab} />
         </View>
       ) : null}
-      {(scoped ?? onGradient) ? <ScopeSwitch onGradient={onGradient} /> : null}
-      {header}
-    </View>
-  );
-
-  return (
-    <View style={styles.root}>
-      {focused ? <StatusBar style={onGradient ? 'light' : 'dark'} /> : null}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}
-        keyboardShouldPersistTaps="handled">
-        {onGradient ? (
-          <LinearGradient
-            colors={Colors.gradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ paddingBottom: overlap, marginBottom: -overlap + Spacing.lg }}>
-            {top}
-          </LinearGradient>
-        ) : (
-          top
-        )}
-        {children}
-      </ScrollView>
+      <LayoutAnimationConfig skipEntering>{(scoped ?? !back) ? <ScopeSwitch /> : null}</LayoutAnimationConfig>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.background },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    height: 48,
-  },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '600' },
-  tabs: {
-    flexDirection: 'row',
-    marginTop: Spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.45)',
-  },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2.5, borderBottomColor: 'transparent' },
-  tabText: { fontSize: 15, fontWeight: '600' },
-});
+const SPIN = { from: { transform: [{ rotate: '0deg' }] }, to: { transform: [{ rotate: '360deg' }] } };
+
+function Spin({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <Animated.View
+      style={{ animationName: on ? SPIN : 'none', animationDuration: 900, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Fades from placeholders to the real content once it has loaded. */
+export function Loaded({ children, style }: { children: ReactNode; style?: { flex: 1 } }) {
+  const { status } = useFinance();
+  const loading = status === 'loading';
+  return (
+    <LayoutAnimationConfig skipEntering>
+      <Animated.View key={loading ? 'loading' : 'ready'} entering={APPEAR} exiting={VANISH} style={style}>
+        {/* What is already there when the content appears comes in with it, not row by row. */}
+        <LayoutAnimationConfig skipEntering>{loading ? <Skeleton /> : children}</LayoutAnimationConfig>
+      </Animated.View>
+    </LayoutAnimationConfig>
+  );
+}
+
+/** A scrolling screen with its title at the top. */
+export function Screen<T extends string>({ children, ...header }: HeaderProps<T> & { children: ReactNode }) {
+  const styles = useStyles();
+  const bottom = useBottomSpace(header.back);
+  return (
+    <Animated.View style={[styles.root, BLEND]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled">
+        <ScreenHeader {...header} />
+        <Loaded>{children}</Loaded>
+      </ScrollView>
+    </Animated.View>
+  );
+}
+
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: c.background },
+    // Wide screens keep a readable column instead of stretching every row.
+    content: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingHorizontal: Spacing.lg, minHeight: 52 },
+    iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginHorizontal: -Spacing.sm },
+    titleBox: { flex: 1, paddingHorizontal: Spacing.sm },
+    title: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5 },
+    titleSmall: { fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
+    tabs: { marginHorizontal: Spacing.lg, marginTop: Spacing.sm, marginBottom: Spacing.md },
+  }),
+);

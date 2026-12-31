@@ -87,7 +87,7 @@ export type Finance = {
 
 const RANGE_DAYS: Record<Range, number> = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365, All: Infinity };
 const BUCKETS: Record<Period, number> = { Week: 8, Month: 12, Quarter: 4, Year: 2 };
-const AVATAR_COLORS = ['#1E8E6E', '#2F7BE5', '#E0393E', '#6A3FD1', '#2452A6', '#B81D24', '#7A2E9E', '#C2551B', '#111111'];
+const AVATAR_COLORS = ['#1E8E6E', '#2F7BE5', '#E0393E', '#6A3FD1', '#2452A6', '#B81D24', '#7A2E9E', '#C2551B', '#5B6478'];
 const DAY = 86_400_000;
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());

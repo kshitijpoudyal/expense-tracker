@@ -2,15 +2,19 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { failure } from '@/lib/haptics';
 import { openPlaidLink } from '@/lib/plaid-link';
 import { supabase } from '@/lib/supabase';
 
 import { compute, type Finance } from './compute';
 import * as mock from './mock';
+import { describeNew } from './news';
 import { scopeRows, type Household } from './scope';
 import type { CategoryId, CategoryRow, Rows, Rule, Scope, Split, TransactionPatch, Visibility } from './types';
 
 export { PERIODS, RANGES, type Bucket, type Finance, type Institution, type Period, type Range, type Totals } from './compute';
+
+export type Notice = { id: number; text: string; retry?: () => void };
 
 type FinanceState = Finance & {
   household: Household;
@@ -24,7 +28,12 @@ type FinanceState = Finance & {
   /** `sample` means no backend is configured. `empty` means signed in with nothing linked yet. */
   status: 'sample' | 'loading' | 'empty' | 'ready';
   busy: boolean;
+  /** True while bank data is being brought up to date. */
+  syncing: boolean;
   error: string | null;
+  /** A short message about something that just happened. */
+  notice: Notice | null;
+  dismissNotice: () => void;
   connectBank: () => Promise<void>;
   /** Opens Plaid Link for a bank that wants you to sign in again. */
   reconnect: (itemId: string) => Promise<void>;
@@ -90,6 +99,7 @@ function uuid() {
 }
 
 type Write = () => PromiseLike<{ error: { message: string } | null }>;
+type Change = (rows: Rows) => Rows;
 
 const FinanceContext = createContext<FinanceState | null>(null);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,11 +110,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null;
   // Rows are tagged with their owner so one user's data is never shown after another signs in.
   const [loaded, setLoaded] = useState<{ userId: string; rows: Rows } | null>(null);
+  // Changes shown before the database has confirmed them, oldest first. One that fails is simply taken out again.
+  const [unsaved, setUnsaved] = useState<Change[]>([]);
   // Without a backend, edits change the sample data in memory only.
   const [sample, setSample] = useState<Rows>(() => mock.sampleRows());
-  const rows = !enabled ? sample : userId && loaded?.userId === userId ? loaded.rows : null;
+  const stored = userId && loaded?.userId === userId ? loaded.rows : null;
+  const rows = !enabled ? sample : stored && unsaved.reduce((r, change) => change(r), stored);
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const syncedFor = useRef<string | null>(null);
   // Starts on Together; with no partner there is only your own view anyway.
   const [scope, setScope] = useState<Scope>('together');
@@ -128,21 +143,36 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  /** Shows a change straight away, then saves it. If saving fails, the stored data is loaded back. */
-  const save = async (change: (rows: Rows) => Rows, write: Write) => {
+  const notify = (text: string, retry?: () => void) => setNotice((last) => ({ id: (last?.id ?? 0) + 1, text, retry }));
+
+  /** Shows a change straight away, then saves it. If saving fails, the change is undone and can be tried again. */
+  const save = async (what: string, change: Change, write: Write) => {
     if (!enabled) return setSample(change);
     if (!userId) return;
-    setLoaded((current) => (current?.userId === userId ? { userId, rows: change(current.rows) } : current));
-    const { error: failed } = await write();
-    if (failed) {
-      setError(failed.message);
-      await load().catch(() => {});
+    setUnsaved((list) => [...list, change]);
+    const failed = await Promise.resolve(write()).then(
+      (result) => result.error !== null,
+      () => true,
+    );
+    setUnsaved((list) => list.filter((c) => c !== change));
+    if (!failed) {
+      setLoaded((current) => (current?.userId === userId ? { userId, rows: change(current.rows) } : current));
+      return;
     }
+    failure();
+    notify(`Couldn't save. ${what} put back.`, () => save(what, change, write));
+    // Part of the change may have gone through, so read back what is really stored.
+    await load().catch(() => {});
   };
 
   const syncAndLoad = async () => {
-    await api('plaid/sync');
-    return load();
+    setSyncing(true);
+    try {
+      await api('plaid/sync');
+      return await load();
+    } finally {
+      setSyncing(false);
+    }
   };
 
   useEffect(() => {
@@ -157,15 +187,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         // Stored data shows straight away; one sync per sign-in then brings it up to date.
         if (first.accounts.length && syncedFor.current !== userId) {
           syncedFor.current = userId;
+          setSyncing(true);
           await api('plaid/sync');
           const fresh = await fetchRows();
-          if (!cancelled) setLoaded({ userId, rows: fresh });
+          if (cancelled) return;
+          setLoaded({ userId, rows: fresh });
+          const news = describeNew(first.transactions, fresh.transactions);
+          if (news) setNotice((last) => ({ id: (last?.id ?? 0) + 1, text: news }));
         }
       } catch (e) {
         if (!cancelled) {
           setLoaded((current) => (current?.userId === userId ? current : { userId, rows: NO_ROWS }));
           setError(message(e));
         }
+      } finally {
+        if (!cancelled) setSyncing(false);
       }
     })();
     return () => {
@@ -206,12 +242,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }),
     updateAccount: (id, change) =>
       save(
+        'Account',
         (r) => ({ ...r, accounts: r.accounts.map((a) => (a.id === id ? { ...a, ...change } : a)) }),
         () => db.from('accounts').update(change).eq('id', id),
       ),
     status: !enabled ? 'sample' : rows === null ? 'loading' : rows.accounts.length ? 'ready' : 'empty',
     busy,
+    syncing,
     error,
+    notice,
+    dismissNotice: () => setNotice(null),
     connectBank: () =>
       run(async () => {
         const { linkToken } = await api<{ linkToken: string }>('plaid/link-token', { platform: process.env.EXPO_OS });
@@ -238,7 +278,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }),
     refresh: () =>
       run(async () => {
-        await syncAndLoad();
+        const before = stored?.transactions ?? [];
+        const after = await syncAndLoad();
+        notify(describeNew(before, after.transactions) ?? 'Up to date. Nothing new.');
       }),
     updateTransaction: (id, patch) => {
       const current = rows?.edits.find((e) => e.transaction_id === id) ?? {
@@ -253,6 +295,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       };
       const next = { ...current, ...patch };
       return save(
+        patch.name !== undefined ? 'Name' : patch.category !== undefined ? 'Category' : 'Transaction',
         (r) => ({ ...r, edits: [...r.edits.filter((e) => e.transaction_id !== id), next] }),
         () => db.from('transaction_edits').upsert({ ...next, updated_at: new Date().toISOString() }),
       );
@@ -260,6 +303,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     setSplits: (id, splits) => {
       const parts = splits.map((s) => ({ id: uuid(), transaction_id: id, category: s.category, amount: s.amount }));
       return save(
+        'Split',
         (r) => ({ ...r, splits: [...r.splits.filter((s) => s.transaction_id !== id), ...parts] }),
         async () => {
           const removed = await db.from('transaction_splits').delete().eq('transaction_id', id);
@@ -271,27 +315,32 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     addRule: (rule) => {
       const row = { id: uuid(), ...rule };
       return save(
-        (r) => ({ ...r, rules: [row, ...r.rules] }),
+        'Rules',
+        (r) => ({ ...r, rules: [row, ...r.rules.filter((rule) => rule.id !== row.id)] }),
         () => db.from('rules').insert(row),
       );
     },
     updateRule: (id, rule) =>
       save(
+        'Rules',
         (r) => ({ ...r, rules: r.rules.map((existing) => (existing.id === id ? { ...existing, ...rule } : existing)) }),
         () => db.from('rules').update(rule).eq('id', id),
       ),
     deleteRule: (id) =>
       save(
+        'Rules',
         (r) => ({ ...r, rules: r.rules.filter((rule) => rule.id !== id) }),
         () => db.from('rules').delete().eq('id', id),
       ),
     saveCategory: (category) =>
       save(
+        'Category',
         (r) => ({ ...r, categories: [...r.categories.filter((c) => c.id !== category.id), category] }),
         () => db.from('categories').upsert(category),
       ),
     setBudget: (category, limit) =>
       save(
+        'Budget',
         (r) => ({
           ...r,
           budgets: [...r.budgets.filter((b) => b.category !== category), ...(limit === null ? [] : [{ category, amount: limit }])],

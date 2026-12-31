@@ -21,16 +21,16 @@ export const CATEGORY_KINDS: { kind: CategoryKind; label: string }[] = [
 ];
 
 export const BUILT_IN_CATEGORIES: Category[] = [
-  { id: 'bills', name: 'Bills & Utilities', color: '#7FA3D1', icon: 'receipt-outline', kind: 'spending' },
-  { id: 'dining', name: 'Dining & Drinks', color: '#E8A0B4', icon: 'restaurant-outline', kind: 'spending' },
-  { id: 'groceries', name: 'Groceries', color: '#8FC6A4', icon: 'cart-outline', kind: 'spending' },
-  { id: 'shopping', name: 'Shopping', color: '#F0C987', icon: 'bag-outline', kind: 'spending' },
-  { id: 'auto', name: 'Auto & Transport', color: '#7BC4CF', icon: 'car-outline', kind: 'spending' },
-  { id: 'entertainment', name: 'Entertainment', color: '#B49AE0', icon: 'film-outline', kind: 'spending' },
-  { id: 'health', name: 'Health & Wellness', color: '#F29E7A', icon: 'fitness-outline', kind: 'spending' },
-  { id: 'travel', name: 'Travel', color: '#6C8CE8', icon: 'airplane-outline', kind: 'spending' },
-  { id: 'other', name: 'Everything else', color: '#A9ABB3', icon: 'ellipsis-horizontal-circle-outline', kind: 'spending' },
-  { id: 'transfer', name: 'Transfers', color: '#C8CAD0', icon: 'swap-horizontal-outline', kind: 'transfer' },
+  { id: 'bills', name: 'Bills & Utilities', color: '#5742D6', icon: 'receipt-outline', kind: 'spending' },
+  { id: 'dining', name: 'Dining & Drinks', color: '#3D8FE8', icon: 'restaurant-outline', kind: 'spending' },
+  { id: 'groceries', name: 'Groceries', color: '#D97A12', icon: 'cart-outline', kind: 'spending' },
+  { id: 'shopping', name: 'Shopping', color: '#12998A', icon: 'bag-outline', kind: 'spending' },
+  { id: 'auto', name: 'Auto & Transport', color: '#C93A78', icon: 'car-outline', kind: 'spending' },
+  { id: 'entertainment', name: 'Entertainment', color: '#A347BA', icon: 'film-outline', kind: 'spending' },
+  { id: 'health', name: 'Health & Wellness', color: '#4C9A3A', icon: 'fitness-outline', kind: 'spending' },
+  { id: 'travel', name: 'Travel', color: '#C2503A', icon: 'airplane-outline', kind: 'spending' },
+  { id: 'other', name: 'Everything else', color: '#A3A0B5', icon: 'ellipsis-horizontal-circle-outline', kind: 'spending' },
+  { id: 'transfer', name: 'Transfers', color: '#8A88A0', icon: 'swap-horizontal-outline', kind: 'transfer' },
   { id: 'income', name: 'Income', color: '#2E7D4F', icon: 'cash-outline', kind: 'income' },
 ];
 
