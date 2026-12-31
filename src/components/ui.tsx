@@ -232,6 +232,17 @@ export function PrimaryButton({ label, onPress, disabled, style }: { label: stri
   );
 }
 
+/** The second choice next to a `PrimaryButton`. */
+export function QuietButton({ label, onPress }: { label: string; onPress?: () => void }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  return (
+    <Tap onPress={onPress} style={[styles.button, { backgroundColor: c.soft }]}>
+      <Txt style={{ color: c.accent, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>{label}</Txt>
+    </Tap>
+  );
+}
+
 /** A row of choices with a thumb that slides to the chosen one. */
 export function Segmented<T extends string>({
   options,
