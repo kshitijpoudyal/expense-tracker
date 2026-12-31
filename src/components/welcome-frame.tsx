@@ -1,9 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FormScroll, KeyboardSpace } from '@/components/keyboard';
 import { Reveal } from '@/components/reveal';
 import { SortingDemo } from '@/components/sorting-demo';
 import { Tap } from '@/components/tap';
@@ -62,12 +63,14 @@ export function WelcomeFrame({ form, onBack, children }: { form: boolean; onBack
             </View>
           </ScrollView>
         </Animated.View>
-        <ScrollView style={styles.side} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.formSide}>
-          <View style={styles.form}>
-            {back ? <View style={{ alignSelf: 'flex-start', marginBottom: Spacing.xl }}>{back}</View> : null}
-            {children}
-          </View>
-        </ScrollView>
+        <KeyboardSpace style={styles.side}>
+          <FormScroll contentContainerStyle={styles.formSide}>
+            <View style={styles.form}>
+              {back ? <View style={{ alignSelf: 'flex-start', marginBottom: Spacing.xl }}>{back}</View> : null}
+              {children}
+            </View>
+          </FormScroll>
+        </KeyboardSpace>
       </Animated.View>
     );
   }
@@ -75,8 +78,8 @@ export function WelcomeFrame({ form, onBack, children }: { form: boolean; onBack
   return (
     <Animated.View style={[styles.root, { backgroundColor: field }, BLEND]}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+      <KeyboardSpace style={{ flex: 1 }}>
+        <FormScroll bounces={false} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={[styles.intro, { paddingTop: insets.top + Spacing.xl }]}>
             <View style={styles.bar}>
               {back}
@@ -96,8 +99,8 @@ export function WelcomeFrame({ form, onBack, children }: { form: boolean; onBack
           <Animated.View style={[styles.panel, { paddingBottom: insets.bottom + Spacing.xl }, BLEND]}>
             <View style={styles.form}>{children}</View>
           </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </FormScroll>
+      </KeyboardSpace>
     </Animated.View>
   );
 }

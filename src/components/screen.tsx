@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FormScroll, KeyboardSpace } from '@/components/keyboard';
 import { ScopeSwitch } from '@/components/scope-switch';
 import { Skeleton } from '@/components/skeleton';
 import { Tap } from '@/components/tap';
@@ -101,10 +102,12 @@ export function Screen<T extends string>({ children, ...header }: HeaderProps<T>
   const bottom = useBottomSpace(header.back);
   return (
     <Animated.View style={[styles.root, BLEND]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: bottom }]} keyboardShouldPersistTaps="handled">
-        <ScreenHeader {...header} />
-        <Loaded>{children}</Loaded>
-      </ScrollView>
+      <KeyboardSpace style={{ flex: 1 }}>
+        <FormScroll contentContainerStyle={[styles.content, { paddingBottom: bottom }]}>
+          <ScreenHeader {...header} />
+          <Loaded>{children}</Loaded>
+        </FormScroll>
+      </KeyboardSpace>
     </Animated.View>
   );
 }
