@@ -222,3 +222,21 @@ describe('net worth history', () => {
     expect(compute(rows([]), user).netWorthDays('1M')).toEqual(['2026-06-20', '2026-06-20']);
   });
 });
+
+describe('category lists', () => {
+  const pets = { id: 'pets', name: 'Pets', color: '#C93A78', icon: 'paw-outline', kind: 'spending' as const, hidden: false, sort: 9 };
+
+  it('gives new lists when a category is added, so screens notice', () => {
+    const before = compute(rows([]), user);
+    const after = compute(rows([], { categories: [pets] }), user);
+    expect(before.categoryIds).not.toContain('pets');
+    expect(after.categoryIds).toContain('pets');
+    expect(after.categoryIds).not.toBe(before.categoryIds);
+  });
+
+  it('leaves a hidden category out of the choices only', () => {
+    const f = compute(rows([], { categories: [{ ...pets, hidden: true }] }), user);
+    expect(f.categoryIds).not.toContain('pets');
+    expect(f.allCategoryIds).toContain('pets');
+  });
+});

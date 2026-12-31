@@ -12,7 +12,7 @@ import { Check, Chevron, Chip, IconBadge, PrimaryButton, Row, SectionLabel } fro
 import { Spacing } from '@/constants/theme';
 import { COLORS, ICONS, newId } from '@/data/category-choices';
 import { useFinance } from '@/data/finance';
-import { CATEGORY_KINDS, categories, categoryIds, isBuiltIn, isHidden, type Category, type CategoryKind, type IconName } from '@/data/types';
+import { CATEGORY_KINDS, categories, isBuiltIn, isHidden, type Category, type CategoryKind, type IconName } from '@/data/types';
 import { useDesktop } from '@/lib/desktop';
 import { success, tick } from '@/lib/haptics';
 import { DURATION } from '@/lib/motion';
@@ -25,9 +25,9 @@ export default function Categories() {
 /** Lists every category, including hidden ones, grouped by what kind of money it is. */
 function MobileCategories() {
   const styles = useStyles();
-  const { transactions } = useFinance();
+  const { allCategoryIds, transactions } = useFinance();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
-  const all = [...categoryIds, ...Object.keys(categories).filter((id) => !categoryIds.includes(id))].map((id) => categories[id]);
+  const all = allCategoryIds.map((id) => categories[id]);
   const counts = new Map<string, number>();
   for (const t of transactions) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
 
@@ -73,7 +73,7 @@ function MobileCategories() {
 function CategoryEditor({ category, onDone }: { category: Category | null; onDone: () => void }) {
   const styles = useStyles();
   const { c, tone } = useTheme();
-  const { saveCategory } = useFinance();
+  const { categoryIds, saveCategory } = useFinance();
   const [name, setName] = useState(category?.name ?? '');
   const [kind, setKind] = useState<CategoryKind>(category?.kind ?? 'spending');
   const [color, setColor] = useState(category?.color ?? COLORS[0]);

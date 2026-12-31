@@ -10,7 +10,7 @@ import { Field, Icon, Roll, Swap, SwapText, Txt } from '@/components/text';
 import { Card, Chevron, IconBadge, Link, PrimaryButton, ProgressBar, Row, SectionLabel } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFinance } from '@/data/finance';
-import { categories, categoryIds, isSpending, type CategoryId } from '@/data/types';
+import { categories, isSpending, type CategoryId } from '@/data/types';
 import { useDesktop } from '@/lib/desktop';
 import { tick } from '@/lib/haptics';
 import { addMonths, money, monthLong } from '@/lib/format';
@@ -25,7 +25,7 @@ export default function Budget() {
 function MobileBudget() {
   const styles = useStyles();
   const { c } = useTheme();
-  const { budgets, currentIncome, expectedIncome, recurring, setBudget, spentInMonth } = useFinance();
+  const { budgets, categoryIds, currentIncome, expectedIncome, recurring, setBudget, spentInMonth } = useFinance();
   const [monthOffset, setMonthOffset] = useState(0);
   // The category being added or edited; `new` while choosing which category to add.
   const [editing, setEditing] = useState<CategoryId | 'new' | null>(null);
