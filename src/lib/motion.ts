@@ -16,6 +16,7 @@ export const DURATION = {
   sheet: 320,
   number: 420,
   draw: 700,
+  intro: 1100,
   scheme: 560,
 } as const;
 

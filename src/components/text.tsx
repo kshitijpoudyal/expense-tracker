@@ -94,8 +94,8 @@ export function SwapText({ children, containerStyle, ...props }: Omit<TextProps,
   );
 }
 
-const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-const MAX_SCALE = 1.5;
+export const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+export const MAX_SCALE = 1.5;
 
 /**
  * An amount whose digits roll to their new value. Until the value first changes it is plain text, so
