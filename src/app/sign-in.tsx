@@ -71,8 +71,8 @@ export default function SignIn() {
     <WelcomeFrame form={form} onBack={opened && !wide ? () => setOpened(false) : undefined}>
       <Reveal open={!form}>
         <View style={styles.choices}>
-          <PrimaryButton label="Create account" onPress={() => open(true)} />
-          <QuietButton label="Sign in" onPress={() => open(false)} />
+          <PrimaryButton label="Create account" count="Started sign-up" onPress={() => open(true)} />
+          <QuietButton label="Sign in" count="Started sign-in" onPress={() => open(false)} />
         </View>
       </Reveal>
       <Reveal open={form}>
@@ -99,7 +99,7 @@ export default function SignIn() {
         </View>
         <Reveal open={!creating}>
           <View style={styles.forgot}>
-            <Link label="Forgot password?" onPress={() => router.push({ pathname: '/reset-password', params: email.includes('@') ? { email: email.trim() } : {} })} />
+            <Link label="Forgot password?" count="Forgot password" onPress={() => router.push({ pathname: '/reset-password', params: email.includes('@') ? { email: email.trim() } : {} })} />
           </View>
         </Reveal>
         <Reveal open={error !== null}>
@@ -110,8 +110,8 @@ export default function SignIn() {
             {notice}
           </Message>
         </Reveal>
-        <PrimaryButton label={busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'} onPress={submit} disabled={!ready || busy} style={styles.submit} />
-        <Link label={creating ? 'Already have an account? Sign in' : 'New here? Create an account'} onPress={() => open(!creating)} style={styles.other} />
+        <PrimaryButton label={busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'} count={creating ? 'Sent sign-up form' : 'Sent sign-in form'} onPress={submit} disabled={!ready || busy} style={styles.submit} />
+        <Link label={creating ? 'Already have an account? Sign in' : 'New here? Create an account'} count={creating ? 'Started sign-in' : 'Started sign-up'} onPress={() => open(!creating)} style={styles.other} />
       </Reveal>
       <View style={styles.promise}>
         <Icon name="lock-closed-outline" size={16} color={c.textSecondary} />
