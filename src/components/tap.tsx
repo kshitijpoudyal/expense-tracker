@@ -12,10 +12,12 @@ type Props = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
   /** `row` tints and barely shrinks, for full-width list rows. `button` shrinks a little more. */
   feel?: 'button' | 'row';
+  /** On the web, counts clicks under this name (see `+html.tsx`). Fixed words only, never anything about the visitor. */
+  count?: string;
 };
 
 /** Everything you can tap. It responds as the finger lands and commits when it lifts. */
-export function Tap({ children, style, feel = 'button', disabled, accessibilityState, onPressIn, onPressOut, ...props }: Props) {
+export function Tap({ children, style, feel = 'button', count, disabled, accessibilityState, onPressIn, onPressOut, ...props }: Props) {
   const { c } = useTheme();
   const reduced = useReducedMotion();
   const [pressed, setPressed] = useState(false);
@@ -25,6 +27,7 @@ export function Tap({ children, style, feel = 'button', disabled, accessibilityS
       accessibilityRole="button"
       pressRetentionOffset={16}
       {...props}
+      {...(count && !disabled ? { dataSet: { count } } : null)}
       disabled={disabled}
       accessibilityState={{ disabled: Boolean(disabled), ...accessibilityState }}
       onPressIn={(e) => {

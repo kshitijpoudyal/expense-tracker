@@ -32,10 +32,10 @@ export function SectionLabel({ children, action, onAction }: { children: string;
 }
 
 /** A tappable word or two. Its wording cross-fades, so "Remove" can become "Tap again". */
-export function Link({ label, onPress, disabled, tone = 'accent', style }: { label: string; onPress?: () => void; disabled?: boolean; tone?: 'accent' | 'warning'; style?: StyleProp<ViewStyle> }) {
+export function Link({ label, onPress, disabled, count, tone = 'accent', style }: { label: string; onPress?: () => void; disabled?: boolean; count?: string; tone?: 'accent' | 'warning'; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
   return (
-    <Tap onPress={onPress} disabled={disabled} hitSlop={12} style={style}>
+    <Tap onPress={onPress} disabled={disabled} count={count} hitSlop={12} style={style}>
       <SwapText style={{ fontSize: 14.5, fontWeight: '600', textAlign: 'center', color: c[tone] }}>{label}</SwapText>
     </Tap>
   );
@@ -222,22 +222,22 @@ export function TrendPill({ value, tone = 'positive', down }: { value: string; t
   );
 }
 
-export function PrimaryButton({ label, onPress, disabled, style }: { label: string; onPress?: () => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+export function PrimaryButton({ label, onPress, disabled, count, style }: { label: string; onPress?: () => void; disabled?: boolean; count?: string; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <Tap onPress={onPress} disabled={disabled} style={[styles.button, style]}>
+    <Tap onPress={onPress} disabled={disabled} count={count} style={[styles.button, style]}>
       <SwapText style={{ color: c.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>{label}</SwapText>
     </Tap>
   );
 }
 
 /** The second choice next to a `PrimaryButton`. */
-export function QuietButton({ label, onPress }: { label: string; onPress?: () => void }) {
+export function QuietButton({ label, onPress, count }: { label: string; onPress?: () => void; count?: string }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <Tap onPress={onPress} style={[styles.button, { backgroundColor: c.soft }]}>
+    <Tap onPress={onPress} count={count} style={[styles.button, { backgroundColor: c.soft }]}>
       <Txt style={{ color: c.accent, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>{label}</Txt>
     </Tap>
   );
