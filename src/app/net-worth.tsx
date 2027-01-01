@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
+import { CountUp, useIntro } from '@/components/count-up';
 import { DesktopScreen } from '@/components/desktop';
 import { RowList } from '@/components/list';
 import { Screen } from '@/components/screen';
@@ -28,6 +29,7 @@ function MobileNetWorth() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Summary');
   const [range, setRange] = useState<Range>('6M');
   const [scrub, setScrub] = useState<number | null>(null);
+  const intro = useIntro();
   const { accounts, netWorthRange, totals } = useFinance();
   const values = netWorthRange(range);
   const shown = scrub === null ? totals.netWorth : (values[scrub] ?? totals.netWorth);
@@ -44,10 +46,12 @@ function MobileNetWorth() {
           <>
             <Card style={styles.pad}>
               <SwapText style={styles.caption}>{scrub === null ? 'Net worth now' : 'Net worth then'}</SwapText>
-              <Roll style={styles.hero}>{money(shown, { cents: false })}</Roll>
+              <CountUp intro={intro} values={values} style={styles.hero}>
+                {shown}
+              </CountUp>
               <SwapText style={styles.caption}>{`${change >= 0 ? 'Up' : 'Down'} ${money(Math.abs(change), { cents: false })} ${scrub === null ? RANGE_WORDS[range] : 'by then'}`}</SwapText>
               <View style={{ marginVertical: Spacing.md }}>
-                <LineChart label={`Net worth ${RANGE_WORDS[range]}`} height={160} values={values} yLabel={compactMoney} onScrub={setScrub} />
+                <LineChart label={`Net worth ${RANGE_WORDS[range]}`} height={160} values={values} yLabel={compactMoney} intro={intro} onScrub={setScrub} />
               </View>
               <Segmented
                 options={RANGES}

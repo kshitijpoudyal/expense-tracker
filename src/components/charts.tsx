@@ -5,6 +5,7 @@ import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion, useShar
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import type { Intro } from '@/components/count-up';
 import { Tap } from '@/components/tap';
 import { Txt } from '@/components/text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -66,7 +67,7 @@ function spanOf(line: Line) {
 
 const TOP = 8;
 
-function useLine(values: number[], min: number, max: number, span: number): Line {
+function useLine(values: number[], min: number, max: number, span: number, intro?: SharedValue<number>): Line {
   const reduced = useReducedMotion();
   const target = useMemo(() => resample(values, min, max), [values, min, max]);
   const from = useSharedValue(target);
@@ -74,14 +75,15 @@ function useLine(values: number[], min: number, max: number, span: number): Line
   const spanFrom = useSharedValue(span);
   const spanTo = useSharedValue(span);
   const morph = useSharedValue(1);
-  const drawn = useSharedValue(reduced ? 1 : 0);
+  const own = useSharedValue(reduced ? 1 : 0);
+  const drawn = intro ?? own;
   // The arrays are rebuilt on every render; this tells a new shape from the same one.
   const key = `${span}|${target.map((v) => v.toFixed(3)).join()}`;
   const shown = useRef(key);
 
   useEffect(() => {
-    drawn.set(withTiming(1, { duration: DURATION.draw, easing: EASE.out }));
-  }, [drawn]);
+    own.set(withTiming(1, { duration: DURATION.draw, easing: EASE.out }));
+  }, [own]);
 
   useEffect(() => {
     if (shown.current === key) return;
@@ -147,6 +149,7 @@ export function LineChart({
   onScrub,
   label,
   bare,
+  intro,
 }: {
   values: number[];
   compare?: number[];
@@ -162,6 +165,8 @@ export function LineChart({
   label: string;
   /** Only the line, without the scale beside it, for a small chart. */
   bare?: boolean;
+  /** Draws the line in step with a `CountUp`, in place of the chart's own shorter drawing. */
+  intro?: Intro;
 }) {
   const styles = useStyles();
   const { c } = useTheme();
@@ -176,9 +181,15 @@ export function LineChart({
   const longest = Math.max(steps ?? 0, values.length, compare?.length ?? 0);
   const share = (length: number) => (longest <= 1 ? 1 : (length - 1) / (longest - 1));
 
-  const main = useLine(values, min, max, share(values.length));
+  const progress = intro?.progress;
+  const main = useLine(values, min, max, share(values.length), progress);
   // Hooks can't be skipped, so without a comparison this one follows the main line and isn't drawn.
-  const other = useLine(compare ?? values, min, max, share((compare ?? values).length));
+  const other = useLine(compare ?? values, min, max, share((compare ?? values).length), progress);
+
+  const start = intro?.start;
+  useEffect(() => {
+    if (width > 0) start?.();
+  }, [width, start]);
 
   // Where the finger is, as an index into the values, or -1 when it isn't on the chart.
   const cursor = useSharedValue(-1);
@@ -189,6 +200,8 @@ export function LineChart({
       if (!width || longest < 2) return;
       const index = Math.max(0, Math.min(count - 1, Math.round((x / width) * (longest - 1))));
       if (index === cursor.get()) return;
+      // Reading off a point needs the whole line, so touching the chart ends its intro.
+      if (progress && progress.get() < 1) progress.set(1);
       cursor.set(index);
       scheduleOnRN(tick);
       if (onScrub) scheduleOnRN(onScrub, index);
@@ -209,7 +222,7 @@ export function LineChart({
       .onChange((e) => move(e.x))
       .onFinalize(stop);
     return Gesture.Simultaneous(pan, hover);
-  }, [width, longest, count, onScrub, cursor]);
+  }, [width, longest, count, onScrub, cursor, progress]);
 
   const dot = useAnimatedStyle(() => {
     const at = cursor.get();

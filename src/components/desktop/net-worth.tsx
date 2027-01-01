@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
+import { CountUp, useIntro } from '@/components/count-up';
 import { Badge, Column, Columns, Dim, GAP, Head, Named, Panel, Parts, RowLine, TableCell, TableHead, useKit } from '@/components/desktop/kit';
 import { Page } from '@/components/desktop/page';
 import { Roll, SwapText, Txt } from '@/components/text';
@@ -47,6 +48,7 @@ function History() {
   const { netWorthDays, netWorthRange, totals } = useFinance();
   const [range, setRange] = useState<Range>('6M');
   const [scrub, setScrub] = useState<number | null>(null);
+  const intro = useIntro();
   const values = netWorthRange(range);
   const days = netWorthDays(range);
   const shown = scrub === null ? totals.netWorth : (values[scrub] ?? totals.netWorth);
@@ -65,7 +67,9 @@ function History() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
         <View>
           <SwapText style={kit.dim}>{scrub === null ? 'Net worth now' : fullDate(days[scrub] ?? days[last])}</SwapText>
-          <Roll style={kit.huge}>{whole(shown)}</Roll>
+          <CountUp intro={intro} values={values} style={kit.huge}>
+            {shown}
+          </CountUp>
           <SwapText style={kit.dim}>{`${change >= 0 ? 'Up' : 'Down'} ${whole(Math.abs(change))}${growth ? `, or ${growth}%,` : ''} ${scrub === null ? RANGE_WORDS[range] : 'by then'}`}</SwapText>
         </View>
         <View style={{ width: 300 }}>
@@ -80,7 +84,7 @@ function History() {
         </View>
       </View>
       <View style={{ marginTop: 18 }}>
-        <LineChart label={`Net worth ${RANGE_WORDS[range]}`} height={300} values={values} yLabel={compactMoney} xLabels={xLabels} onScrub={setScrub} />
+        <LineChart label={`Net worth ${RANGE_WORDS[range]}`} height={300} values={values} yLabel={compactMoney} xLabels={xLabels} intro={intro} onScrub={setScrub} />
       </View>
     </Panel>
   );
