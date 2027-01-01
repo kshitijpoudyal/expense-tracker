@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { dayHeading, fullDate, isoDate } from '@/lib/format';
+import { dayHeading, fullDate, isoDate, timeAgo } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 
 import type { IconName } from './types';
@@ -17,9 +17,9 @@ export type Log = {
   user_id: string | null;
   detail: Record<string, string | number | boolean>;
 };
-export type LogFilters = { level: Level | 'all'; source: Source | 'all'; text: string };
+export type LogFilters = { level: Level | 'all'; source: Source | 'all'; /** Whose lines, by user id. */ person: string; text: string };
 
-export const ALL_LOGS: LogFilters = { level: 'all', source: 'all', text: '' };
+export const ALL_LOGS: LogFilters = { level: 'all', source: 'all', person: 'all', text: '' };
 export const LEVELS: Record<Level, { name: string; plural: string; icon: IconName }> = {
   error: { name: 'Error', plural: 'Errors', icon: 'alert-circle-outline' },
   warn: { name: 'Warning', plural: 'Warnings', icon: 'warning-outline' },
@@ -93,6 +93,7 @@ export function useLogs() {
     summary,
     busy,
     error,
+    people,
     nameOf: (log: Log) => (log.user_id ? (people[log.user_id] ?? 'Someone') : log.source === 'daily' ? 'Automatic' : 'Not signed in'),
     refresh: () => setRound((r) => r + 1),
     loadMore: async () => {
@@ -113,14 +114,15 @@ export function useLogs() {
   };
 }
 
-async function fetchLogs({ level, source, text }: LogFilters, before?: number): Promise<Log[]> {
+async function fetchLogs({ level, source, person, text }: LogFilters, before?: number): Promise<Log[]> {
   const words = text.trim();
   if (!supabase) {
-    return sampleLogs().filter((l) => (level === 'all' || l.level === level) && (source === 'all' || l.source === source) && l.message.toLowerCase().includes(words.toLowerCase()));
+    return sampleLogs().filter((l) => (level === 'all' || l.level === level) && (source === 'all' || l.source === source) && (person === 'all' || l.user_id === person) && l.message.toLowerCase().includes(words.toLowerCase()));
   }
   let query = supabase.from('app_logs').select('id, at, level, source, event, message, user_id, detail').order('id', { ascending: false }).limit(PAGE);
   if (level !== 'all') query = query.eq('level', level);
   if (source !== 'all') query = query.eq('source', source);
+  if (person !== 'all') query = query.eq('user_id', person);
   // % and _ mean something in a search, so they are looked for as they are.
   if (words) query = query.ilike('message', `%${words.replace(/[\\%_]/g, '\\$&')}%`);
   if (before) query = query.lt('id', before);
@@ -147,10 +149,117 @@ async function fetchSummary(): Promise<Summary> {
 }
 
 async function fetchPeople(): Promise<Record<string, string>> {
-  if (!supabase) return { kay: 'Kay Sample' };
+  if (!supabase) return Object.fromEntries(sampleUsers().map((u) => [u.id, u.name]));
   const { data, error } = await supabase.rpc('admin_people');
   if (error) throw error;
   return Object.fromEntries((data as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Users
+
+export type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  /** Whether they have confirmed their email. Until then they can't sign in. */
+  confirmed: boolean;
+  admin: boolean;
+  joined: string;
+  last_sign_in: string | null;
+  last_active: string | null;
+  banks: number;
+  /** Banks that want them to sign in again. */
+  banks_waiting: number;
+  last_synced: string | null;
+  /** In the last 7 days. */
+  errors: number;
+};
+
+/** Everyone with an account, whoever was here last first. */
+export function useUsers() {
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchUsers().then(
+      (next) => {
+        if (cancelled) return;
+        setUsers(next);
+        setError(null);
+        setBusy(false);
+      },
+      (e: { code?: string }) => {
+        if (cancelled) return;
+        // PGRST202: the database has no such function.
+        setError(e.code === 'PGRST202' ? 'The list of users needs a database update first. Run the admin_users migration in Supabase, then refresh.' : 'We could not load the users. Try again in a few minutes.');
+        setBusy(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [round]);
+
+  return {
+    users,
+    error,
+    busy,
+    refresh: () => {
+      setBusy(true);
+      setRound((r) => r + 1);
+    },
+  };
+}
+
+async function fetchUsers(): Promise<AdminUser[]> {
+  if (!supabase) return sampleUsers();
+  const { data, error } = await supabase.rpc('admin_users');
+  if (error) throw error;
+  return data as AdminUser[];
+}
+
+/** How many of someone's latest lines are shown with their details. */
+const RECENT = 15;
+
+/** The latest things one person did. Null while loading. */
+export function useActivity(person: string) {
+  const [found, setFound] = useState<{ logs: Log[]; failed: boolean } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetchLogs({ ...ALL_LOGS, person }).then(
+      (logs) => {
+        if (!cancelled) setFound({ logs: logs.slice(0, RECENT), failed: false });
+      },
+      () => {
+        if (!cancelled) setFound({ logs: [], failed: true });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [person]);
+  return found;
+}
+
+export const lastActive = (user: AdminUser) => (user.last_active ? timeAgo(user.last_active) : user.confirmed ? 'Never' : 'Email not confirmed');
+export const banksOf = (user: AdminUser) => (user.banks ? `${user.banks}${user.banks_waiting ? `, ${user.banks_waiting} to reconnect` : ''}` : 'None');
+
+/** What is known about someone's account. */
+export function userFacts(user: AdminUser): [string, string][] {
+  const day = (iso: string) => fullDate(isoDate(new Date(iso)));
+  return [
+    ['Email', user.confirmed ? user.email : `${user.email}, not confirmed`],
+    ['Joined', day(user.joined)],
+    ['Last signed in', user.last_sign_in ? `${day(user.last_sign_in)}, ${clock(user.last_sign_in)}` : 'Never'],
+    ['Last active', lastActive(user)],
+    ['Linked banks', banksOf(user)],
+    ['Banks last synced', user.last_synced ? timeAgo(user.last_synced) : 'Never'],
+    ['Errors, last 7 days', String(user.errors)],
+  ];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -208,6 +317,15 @@ export function asText(log: Log, name: string) {
 // ---------------------------------------------------------------------------------------------
 // Shown when the app runs without a backend configured
 
+function sampleUsers(): AdminUser[] {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  return [
+    { id: 'kay', name: 'Kay Sample', email: 'kay@example.com', confirmed: true, admin: true, joined: ago(120_000), last_sign_in: ago(3), last_active: ago(3), banks: 3, banks_waiting: 1, last_synced: ago(2), errors: 2 },
+    { id: 'sam', name: 'Sam Sample', email: 'sam@example.com', confirmed: true, admin: false, joined: ago(60_000), last_sign_in: ago(9000), last_active: ago(30), banks: 2, banks_waiting: 0, last_synced: ago(410), errors: 0 },
+    { id: 'lee', name: 'Lee Sample', email: 'lee@example.com', confirmed: false, admin: false, joined: ago(2900), last_sign_in: null, last_active: null, banks: 0, banks_waiting: 0, last_synced: null, errors: 0 },
+  ];
+}
+
 function sampleLogs(): Log[] {
   const now = Date.now();
   const lines: [minutes: number, level: Level, source: Source, event: string, message: string, user: string | null, detail: Log['detail']][] = [
@@ -215,6 +333,7 @@ function sampleLogs(): Log[] {
     [3, 'info', 'account', 'account.sign_in', 'Signed in', 'kay', { platform: 'web' }],
     [6, 'error', 'account', 'account.reset_email_failed', 'Could not send a password reset email: HTTP 504', null, { status: 504, platform: 'web' }],
     [9, 'warn', 'account', 'account.sign_in_failed', 'Could not sign in: Invalid login credentials', null, { status: 400, code: 'invalid_credentials', platform: 'android' }],
+    [30, 'info', 'app', 'app.opened', 'Opened the app', 'sam', { platform: 'android' }],
     [95, 'info', 'bank', 'bank.webhook', 'Plaid sent an update: SYNC_UPDATES_AVAILABLE', 'kay', { type: 'TRANSACTIONS', code: 'SYNC_UPDATES_AVAILABLE' }],
     [140, 'error', 'app', 'app.crashed', "Something broke: Cannot read properties of undefined (reading 'name')", 'kay', { name: 'TypeError', platform: 'web', stack: 'TypeError: Cannot read properties of undefined\n    at Row (entry.js:1:2044)\n    at renderWithHooks (entry.js:1:9120)' }],
     [410, 'info', 'daily', 'daily.finished', 'Daily sync finished', null, { people: 2, failed: 0, ms: 8450 }],

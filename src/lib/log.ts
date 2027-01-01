@@ -69,7 +69,7 @@ export function describeRequest(method: string, address: string, status: number,
   // The table's name only: the rest of the address holds what was being looked for.
   const table = url.pathname.slice('/rest/v1/'.length);
   // The panel's own requests are left out, or a failing log would keep adding to itself.
-  if (/^(app_logs|rpc\/(is_admin|admin_people))$/.test(table)) return null;
+  if (/^(app_logs|rpc\/(is_admin|admin_people|admin_users))$/.test(table)) return null;
   return { level: 'error', source: 'app', event: 'app.database_failed', message: `${method === 'GET' ? 'Could not read' : 'Could not save'} ${table}: ${reason}`, detail: { table, method, status, code } };
 }
 
